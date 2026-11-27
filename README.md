@@ -7,7 +7,7 @@ spacecraft on a breadboard, and run a live health check from mission control.
 
 | Folder | What it is |
 | --- | --- |
-| `flight/` | Flight software (MicroPython). The same files run in Wokwi and on a Raspberry Pi Pico 2 W. |
+| `flight/` | Flight software (MicroPython). The same files run in Wokwi and on a Raspberry Pi Pico 2 W. `broker_login_example.py` is the template for your private broker login. |
 | `wokwi/` | The simulator wiring (`diagram.json`) and how to publish the Wokwi project. |
 | `docs/` | GitHub Pages site: **Mission Control** (`index.html`), **Orbit Sandbox** (`orbit.html`), student guides in English and Spanish. |
 | `ground/grafana/` | Instructor console for Grafana Cloud (MQTT data source). |
@@ -17,26 +17,43 @@ spacecraft on a breadboard, and run a live health check from mission control.
 ## How it fits together
 
 ```
- Wokwi simulator (SIL)  ─┐                                   ┌─> Mission Control web page (students, parents, phones)
-                         ├─ MQTT ─> broker.hivemq.com ───────┤
- Pico 2 W FlatSat (HIL) ─┘   telemetry up, commands down     └─> Grafana Cloud console (instructor projector)
+ Wokwi simulator (SIL)  ─┐  MQTT over TLS              ┌─> Mission Control web page (projector; ground login)
+                         ├─ (spacecraft login) ─> your ─┤
+ Pico 2 W FlatSat (HIL) ─┘  telemetry up,   HiveMQ Cloud└─> Grafana Cloud console (projector; ground login)
+                            commands down   broker (free)
 ```
+
+Two broker logins, both created in your HiveMQ Cloud console (free Serverless plan):
+
+| Login | Used by | Where you type it |
+| --- | --- | --- |
+| `dm1-spacecraft` | Wokwi project and the Pico | `flight/broker_login.py` (copied from `broker_login_example.py`; never committed) |
+| `dm1-ground` | Mission Control, Grafana, `fake_spacecraft.py` | The **Ground link** button on Mission Control; Grafana's data source; `DM1_USER`/`DM1_PASS` |
+
+Without `broker_login.py` the spacecraft uses HiveMQ's public test broker, and Mission Control offers the same
+under **Ground link → Use public test broker**. Use that only for a quick bench test.
 
 Topics: `cdlab/v1/<MISSION>/<CALLSIGN>/tlm` (telemetry, JSON, 1 per second),
 `.../evt` (events: AOS, ACK, NAK, AUTO_SAFE, LOS) and `.../cmd` (commands: PING, SAFE, NOMINAL, LED_TEST).
 
 ## Instructor quick start
 
-1. **Publish Mission Control.** Push this repo to GitHub, then Settings → Pages → Deploy from branch → `main`, folder `/docs`.
+1. **Publish Mission Control.** Fork or push this repo to GitHub, then Settings → Pages → Deploy from branch → `main`, folder `/docs`.
    Your page will be `https://<your-user>.github.io/countdown-demo/`. Test it with `?demo=1` on the end.
-2. **Publish the Wokwi project.** Follow `wokwi/README.md`. Share the link with students; they do not need an account.
-3. **Set up Grafana Cloud.** Follow `ground/grafana/README.md`.
-4. **Flash the FlatSats.** Install MicroPython for the Pico 2 W
-   ([micropython.org/download/RPI_PICO2_W](https://micropython.org/download/RPI_PICO2_W/)), then copy the five files in
-   `flight/` to the board with Thonny or `mpremote cp flight/*.py :`. Edit `WIFI_NETWORKS` in `config.py`
-   to include your 2.4 GHz hotspot.
-5. **Rehearse.** `pip install paho-mqtt`, then `python tools/fake_spacecraft.py --callsign TEST-1 --fault battery`
-   and watch it on Mission Control and Grafana.
+2. **Create the private broker.** At [console.hivemq.cloud](https://console.hivemq.cloud), create a free Serverless
+   cluster. Under **Access Management**, add two credentials, `dm1-ground` and `dm1-spacecraft`, both
+   *Publish and Subscribe*. Copy the cluster URL from the **Overview** tab. Open Mission Control → **Ground link**
+   and sign in with `dm1-ground`.
+3. **Publish the Wokwi project.** Follow `wokwi/README.md`. Share the link with students; they do not need an account.
+4. **Set up Grafana Cloud.** Follow `ground/grafana/README.md`.
+5. **Flash the FlatSat.** Install MicroPython for the Pico 2 W
+   ([micropython.org/download/RPI_PICO2_W](https://micropython.org/download/RPI_PICO2_W/)). Copy
+   `flight/broker_login_example.py` to `flight/broker_login.py` and fill in the cluster URL and the
+   `dm1-spacecraft` password. Edit `WIFI_NETWORKS` in `config.py` to include your 2.4 GHz hotspot. Then copy the
+   six files `config.py`, `health.py`, `sensors.py`, `mqtt_simple.py`, `main.py` and `broker_login.py` to the board
+   with Thonny or `mpremote cp ...`. (`broker_login_example.py` does not need to go on the board.)
+6. **Rehearse.** `pip install paho-mqtt`, set `DM1_BROKER` and `DM1_USER=dm1-ground`, then
+   `python tools/fake_spacecraft.py --callsign TEST-1 --fault battery` and watch it on Mission Control and Grafana.
 
 ## FlatSat wiring (Pico 2 W)
 
@@ -80,9 +97,18 @@ pip install pytest
 python -m pytest -q
 ```
 
-## Privacy
+## Privacy and security
 
-The demo broker is public. Telemetry carries sensor numbers and a made-up callsign only. Never put a student's
-name in a callsign. Students need no accounts: Wokwi runs without sign-in and Mission Control is a public page.
+- The broker is private and the links are encrypted (TLS). Telemetry still carries only sensor numbers and a
+  made-up callsign. Never put a student's name in a callsign.
+- Students need no accounts: Wokwi runs without sign-in, and they watch Mission Control on the projector
+  (or the shared screen on a video call).
+- The spacecraft login sits in `broker_login.py` inside your shared Wokwi project, so anyone with that link can
+  read it. That is why it is a separate login from `dm1-ground`. Change its password in the HiveMQ console after
+  each session and update `broker_login.py`.
+- The ground login is typed into Mission Control and kept only in that browser (for the tab session, or on the
+  computer if you tick **Remember**). It is never in the repo or the web page.
+- The Pico encrypts its link but does not check the broker's certificate (no certificate store on board).
+  `fake_spacecraft.py` and Grafana do check it.
 
 Third-party code: `flight/mqtt_simple.py` is umqtt.simple from micropython-lib (MIT).

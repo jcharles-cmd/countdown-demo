@@ -28,7 +28,7 @@ SIL significa *software en el lazo*: el software de vuelo real corre en una comp
 2. Abre `config.py`. Cambia `CALLSIGN = "CHANGE-ME"` por un nombre inventado para tu nave, como `"HALCON-1"`.
    Nunca uses tu nombre real.
 3. Presiona el botón verde de **Play**. Mira la pantalla serial: debes ver `AOS` y luego una línea por segundo.
-4. Busca tu nave en **Control de Misión**.
+4. Busca tu nave en **Control de Misión**, en la pantalla grande (o en la pantalla compartida de la videollamada).
 5. **Provoca una falla.** Baja la perilla de batería. ¿Qué le pasa a ENERGÍA? ¿Qué hace la nave después de
    5 segundos? Cuando lo arregles, pide a FLIGHT que envíe `NOMINAL`.
 

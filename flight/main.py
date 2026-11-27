@@ -31,6 +31,19 @@ def rand_hex(n):
         return "%0*X" % (2 * n, time.ticks_us() & ((1 << (8 * n)) - 1))
 
 
+def tls_context():
+    """Encrypted link for the private broker. The Pico does not check the server's certificate
+    (no certificate store on board), so the link is private from eavesdroppers but trusts the host name."""
+    import ssl
+    ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    try:
+        ctx.check_hostname = False  # CPython (tests) needs this before CERT_NONE; MicroPython has no such field
+    except AttributeError:
+        pass
+    ctx.verify_mode = ssl.CERT_NONE
+    return ctx
+
+
 def clean_callsign(raw):
     ok = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-"
     cs = "".join(c for c in str(raw).upper() if c in ok)[:12]
@@ -100,14 +113,20 @@ class Spacecraft:
 
     def connect_mqtt(self):
         cid = "%s-%s" % (self.callsign, rand_hex(3))
-        c = MQTTClient(cid, config.BROKER, port=config.PORT, keepalive=30)
+        kw = {}
+        if config.MQTT_USER:
+            kw["user"] = config.MQTT_USER
+            kw["password"] = config.MQTT_PASS
+        if config.TLS:
+            kw["ssl"] = tls_context()
+        c = MQTTClient(cid, config.BROKER, port=config.PORT, keepalive=30, **kw)
         c.set_last_will(self.t_evt, json.dumps({"sc": self.callsign, "evt": "LOS"}))
         c.set_callback(self.on_command)
         c.connect(timeout=10)
         c.subscribe(self.t_cmd)
         self.mqtt = c
         self.event("AOS", fsw=FSW_VERSION)
-        print("COMMS: AOS - connected to ground at", config.BROKER)
+        print("COMMS: AOS - connected to ground at", config.BROKER, "(private, TLS)" if config.TLS else "(PUBLIC test broker)")
 
     def link(self):
         """Bring the link up if it is down. Retries every 10 seconds."""
@@ -266,6 +285,8 @@ class Spacecraft:
     def run(self, max_steps=None):
         print("=" * 60)
         print(FSW_VERSION, "| spacecraft", self.callsign, "| mission", config.MISSION)
+        if not config.TLS:
+            print("!! No broker_login.py: using the PUBLIC test broker. Fine for a bench test only.")
         print("Telemetry topic:", self.t_tlm)
         print("=" * 60)
         steps = 0

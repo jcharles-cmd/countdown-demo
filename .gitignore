@@ -3,3 +3,8 @@ __pycache__/
 .pytest_cache/
 *.mpy
 .DS_Store
+
+# Broker passwords never go in the repo
+flight/broker_login.py
+broker_login.py
+.env

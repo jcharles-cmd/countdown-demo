@@ -84,3 +84,9 @@ h2 { font-size: 13px; letter-spacing: .14em; color: var(--muted); margin: 0 0 10
 .poll .verdict { margin-top: 16px; font-size: 28px; font-weight: 900; text-align: center; letter-spacing: .08em; }
 .go-y { color: var(--green); } .go-n { color: var(--red); }
 .foot { color: var(--muted); font-size: 12px; padding: 0 20px 30px; }
+
+/* Ground link dialog */
+.link label { display: block; margin: 10px 0; font-size: 14px; color: var(--muted); }
+.link label input:not([type=checkbox]) { display: block; width: 100%; margin-top: 4px; font-size: 16px; padding: 8px 10px; box-sizing: border-box; }
+.link label.check { display: flex; align-items: center; gap: 8px; color: var(--text, inherit); }
+.link .msg { color: var(--red, #ff6b6b); min-height: 18px; font-size: 14px; }

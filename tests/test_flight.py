@@ -97,3 +97,25 @@ def test_no_wifi_keeps_flying_on_serial(sc, capsys):
     sc.run(max_steps=2)
     out = capsys.readouterr().out
     assert "no Wi-Fi" in out and "COM RED" in out
+
+
+def test_public_broker_without_login(sc):
+    sc.run(max_steps=1)
+    c = FakeMQTT.instances[-1]
+    assert c.server == "broker.hivemq.com" and c.port == 1883
+    assert "ssl" not in c.kw and "user" not in c.kw
+
+
+def test_private_broker_uses_tls_and_login(sc, monkeypatch):
+    import main
+    monkeypatch.setattr(main.config, "BROKER", "abc123.s1.eu.hivemq.cloud")
+    monkeypatch.setattr(main.config, "PORT", 8883)
+    monkeypatch.setattr(main.config, "MQTT_USER", "dm1-spacecraft")
+    monkeypatch.setattr(main.config, "MQTT_PASS", "pw")
+    monkeypatch.setattr(main.config, "TLS", True)
+    sc.run(max_steps=2)
+    c = FakeMQTT.instances[-1]
+    assert c.server == "abc123.s1.eu.hivemq.cloud" and c.port == 8883
+    assert c.kw["user"] == "dm1-spacecraft" and c.kw["password"] == "pw"
+    assert c.kw["ssl"] is not None
+    assert len(tlm_packets(c)) == 2

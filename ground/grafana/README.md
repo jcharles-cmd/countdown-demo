@@ -7,9 +7,12 @@ so the graphs fill from the moment the dashboard opens.
    (for example `dm1lab`).
 2. In your stack: **Connections → Add new connection → MQTT → Install**.
 3. **Add new data source** (MQTT):
-   - URI: `tcp://broker.hivemq.com:1883`
-   - Username and password: leave empty (public broker)
-   - Save & test.
+   - URI: `tls://<your-cluster-url>:8883` (the cluster URL from the HiveMQ Cloud **Overview** tab)
+   - Authentication: username `dm1-ground` and its password
+   - Leave **Skip TLS Verification** off
+   - Save & test: it should say MQTT Connected.
+
+   Public test broker instead (bench tests only): URI `tcp://broker.hivemq.com:1883`, no username or password.
 4. **Dashboards → New → Import** → upload `dm1-console.json` → pick the MQTT data source.
 5. At the top, set **Mission** (`DM1`) and **Spacecraft callsign** (for example `HALCON-1`).
    Duplicate the browser tab for a second spacecraft.
@@ -17,6 +20,7 @@ so the graphs fill from the moment the dashboard opens.
 Check it with the rehearsal tool before a session:
 
 ```
+export DM1_BROKER=<your-cluster-url> DM1_USER=dm1-ground
 python tools/fake_spacecraft.py --callsign HALCON-1 --fault battery
 ```
 

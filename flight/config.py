@@ -17,10 +17,21 @@ WIFI_NETWORKS = [
     ("DM1-GROUND", "change-this-password"),
 ]
 
-# MQTT broker (the "ground network"). The demo uses HiveMQ's free public broker.
-# Anyone can read this broker, so telemetry carries only numbers and a callsign.
+# MQTT broker (the "ground network").
+# Your private broker login lives in broker_login.py (copy broker_login_example.py and fill it in).
+# That file never goes into the GitHub repo. With it, the link is encrypted (TLS) and needs a password.
+# Without it, the spacecraft falls back to HiveMQ's shared public test broker, which anyone can read:
+# fine for a quick bench test, not for a session with students.
 BROKER = "broker.hivemq.com"
 PORT = 1883
+MQTT_USER = None
+MQTT_PASS = None
+TLS = False
+try:
+    from broker_login import HOST, USER, PASSWORD
+    BROKER, PORT, MQTT_USER, MQTT_PASS, TLS = HOST, 8883, USER, PASSWORD, True
+except ImportError:
+    pass
 TOPIC_ROOT = "cdlab/v1"
 
 # Telemetry period in seconds.

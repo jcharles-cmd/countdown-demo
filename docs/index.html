@@ -13,6 +13,7 @@
     <div class="clock"><span data-i18n="session">SESSION</span> <b id="smet">T+00:00:00</b></div>
     <button id="metBtn" data-i18n="startMet">Start clock</button>
     <span id="net" class="pill warn">GROUND NET …</span>
+    <button id="linkBtn" data-i18n="link">Ground link</button>
     <span class="spacer"></span>
     <label class="clock"><span data-i18n="mission">Mission</span>
       <input id="mission" size="6" value="DM1" aria-label="Mission ID">
@@ -46,6 +47,23 @@
       <div id="pollVerdict" class="verdict"></div>
       <div class="cmds" style="justify-content:flex-end"><button id="pollClose" data-i18n="close">Close</button></div>
     </div>
+  </div>
+
+  <div id="linkOverlay" class="overlay">
+    <form class="poll link" onsubmit="return false" autocomplete="on">
+      <h3 data-i18n="linkTitle">Ground link: your private broker</h3>
+      <p class="who" data-i18n="linkHelp">Enter your HiveMQ Cloud cluster URL and the ground login. They stay in this browser only.</p>
+      <label><span data-i18n="host">Cluster URL</span><input id="lkHost" placeholder="abc123.s1.eu.hivemq.cloud" autocomplete="url" spellcheck="false"></label>
+      <label><span data-i18n="user">Username</span><input id="lkUser" autocomplete="username" spellcheck="false"></label>
+      <label><span data-i18n="pass">Password</span><input id="lkPass" type="password" autocomplete="current-password"></label>
+      <label class="check"><input id="lkRemember" type="checkbox"> <span data-i18n="remember">Remember on this computer</span></label>
+      <div id="lkMsg" class="msg"></div>
+      <div class="cmds" style="justify-content:space-between">
+        <button type="button" id="lkPublic" data-i18n="publicBtn">Use public test broker</button>
+        <span><button type="button" id="lkCancel" data-i18n="cancel">Cancel</button>
+        <button type="submit" id="lkConnect" class="primary" data-i18n="connectBtn">Connect</button></span>
+      </div>
+    </form>
   </div>
 
   <p class="foot"><span data-i18n="foot">Telemetry comes from each spacecraft's own health checks. Add ?demo=1 to the address for a practice run with two simulated spacecraft.</span>

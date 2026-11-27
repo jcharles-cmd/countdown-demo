@@ -1,11 +1,12 @@
 /* DM-1 Mission Control. Subscribes to spacecraft telemetry over MQTT (WebSockets),
    shows each spacecraft's self-reported health, logs events, and sends commands.
-   Query options: ?mission=DM1  ?lang=es  ?demo=1  ?broker=wss://host:port/path */
+   Query options: ?mission=DM1  ?lang=es  ?demo=1  ?broker=wss://host:port/path
+   The private broker login is typed in the "Ground link" dialog and kept only in this browser. */
 (function () {
   "use strict";
 
   const Q = new URLSearchParams(location.search);
-  const BROKER = Q.get("broker") || "wss://broker.hivemq.com:8884/mqtt";
+  const PUBLIC_BROKER = "wss://broker.hivemq.com:8884/mqtt";
   const ROOT = "cdlab/v1";
   const DEMO = Q.get("demo") === "1";
   const MAX_SC = 12;
@@ -18,6 +19,11 @@
       mission: "Mission", poll: "GO / NO-GO poll", orbitLink: "Orbit sandbox", fleet: "SPACECRAFT",
       events: "EVENT LOG", export: "Export log (CSV)", pollTitle: "GO / NO-GO poll", close: "Close",
       foot: "Telemetry comes from each spacecraft's own health checks. Add ?demo=1 to the address for a practice run with two simulated spacecraft.",
+      link: "Ground link", linkTitle: "Ground link: your private broker",
+      linkHelp: "Enter your HiveMQ Cloud cluster URL and the ground login. They stay in this browser only.",
+      host: "Cluster URL", user: "Username", pass: "Password", remember: "Remember on this computer",
+      connectBtn: "Connect", publicBtn: "Use public test broker", cancel: "Cancel",
+      kindPrivate: "PRIVATE", kindPublic: "PUBLIC TEST", needHost: "Enter the cluster URL, username and password.",
       waiting: "Waiting for spacecraft on mission <code>{m}</code>…<br>Set <code>CALLSIGN</code> and <code>MISSION = \"{m}\"</code> in <code>config.py</code>, then press Play in Wokwi or power the FlatSat.",
       netOk: "GROUND NET: UP", netWait: "GROUND NET: CONNECTING", netDown: "GROUND NET: DOWN", netDemo: "GROUND NET: DEMO",
       POWER: "POWER", THERMAL: "THERMAL", ADCS: "ADCS", SUN: "SUN", COMMS: "COMMS",
@@ -41,6 +47,11 @@
       mission: "Misión", poll: "Sondeo GO / NO-GO", orbitLink: "Simulador de órbitas", fleet: "NAVES",
       events: "BITÁCORA DE EVENTOS", export: "Exportar bitácora (CSV)", pollTitle: "Sondeo GO / NO-GO", close: "Cerrar",
       foot: "La telemetría viene de las revisiones de salud de cada nave. Agrega ?demo=1 a la dirección para practicar con dos naves simuladas.",
+      link: "Enlace terrestre", linkTitle: "Enlace terrestre: tu bróker privado",
+      linkHelp: "Escribe la URL de tu clúster de HiveMQ Cloud y el usuario de tierra. Se guardan solo en este navegador.",
+      host: "URL del clúster", user: "Usuario", pass: "Contraseña", remember: "Recordar en esta computadora",
+      connectBtn: "Conectar", publicBtn: "Usar bróker público de prueba", cancel: "Cancelar",
+      kindPrivate: "PRIVADO", kindPublic: "PRUEBA PÚBLICA", needHost: "Escribe la URL del clúster, el usuario y la contraseña.",
       waiting: "Esperando naves en la misión <code>{m}</code>…<br>Pon <code>CALLSIGN</code> y <code>MISSION = \"{m}\"</code> en <code>config.py</code>, luego presiona Play en Wokwi o enciende el FlatSat.",
       netOk: "RED TERRESTRE: ACTIVA", netWait: "RED TERRESTRE: CONECTANDO", netDown: "RED TERRESTRE: CAÍDA", netDemo: "RED TERRESTRE: DEMO",
       POWER: "ENERGÍA", THERMAL: "TÉRMICO", ADCS: "ADCS", SUN: "SOL", COMMS: "COMUNIC.",
@@ -68,6 +79,31 @@
   };
   function localGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function localSet(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* ignore */ } }
+  function localDel(k) { try { localStorage.removeItem(k); } catch (e) { /* ignore */ } }
+
+  // ------------------------------------------------------------------ ground link (which broker)
+  // Order: ?broker= in the address, then the login saved in this browser (or typed this visit), then ask.
+  let link = null; // { url, username, password, kind: "private" | "public" }
+  function hostToUrl(h) {
+    h = h.trim();
+    if (/^wss?:\/\//i.test(h)) return { host: h, url: h }; // full WebSocket address (local test brokers)
+    h = h.replace(/^(wss?|https?|mqtts?|tls|tcp):\/\//i, "").replace(/\/.*$/, "").replace(/:\d+$/, "");
+    return { host: h, url: `wss://${h}:8884/mqtt` };
+  }
+  function loadLink() {
+    if (Q.get("broker")) return { url: Q.get("broker"), kind: Q.get("broker") === PUBLIC_BROKER ? "public" : "private" };
+    let saved = null;
+    try { saved = JSON.parse(localGet("dm1.link") || sessionStorage.getItem("dm1.link") || "null"); } catch (e) { saved = null; }
+    if (saved && saved.kind === "public") return { url: PUBLIC_BROKER, kind: "public" };
+    if (saved && saved.host && saved.username) return { ...hostToUrl(saved.host), username: saved.username, password: saved.password, kind: "private" };
+    return null;
+  }
+  function saveLink(obj, remember) {
+    const txt = JSON.stringify(obj);
+    localDel("dm1.link");
+    try { sessionStorage.setItem("dm1.link", txt); } catch (e) { /* ignore */ }
+    if (remember) localSet("dm1.link", txt);
+  }
 
   // ------------------------------------------------------------------ state
   const HNAMES = ["GREEN", "YELLOW", "RED", "NO DATA"];
@@ -264,8 +300,13 @@
   function connect() {
     if (DEMO) { setNet("netDemo", "info"); startDemo(); return; }
     if (!window.mqtt) { setNet("netDown", "bad"); return; }
+    if (!link) link = loadLink();
+    if (!link) { setNet("netDown", "bad"); openLink(); return; }
+    if (client) { try { client.end(true); } catch (e) { /* ignore */ } client = null; subscribed = null; }
     setNet("netWait", "warn");
-    client = window.mqtt.connect(BROKER, { clientId: "dm1-mc-" + Math.random().toString(16).slice(2, 10), clean: true, reconnectPeriod: 3000, connectTimeout: 10000 });
+    const opts = { clientId: "dm1-mc-" + Math.random().toString(16).slice(2, 10), clean: true, reconnectPeriod: 3000, connectTimeout: 10000 };
+    if (link.username) { opts.username = link.username; opts.password = link.password || ""; }
+    client = window.mqtt.connect(link.url, opts);
     client.on("connect", () => { setNet("netOk", "ok"); subscribe(); });
     client.on("reconnect", () => setNet("netWait", "warn"));
     client.on("offline", () => setNet("netDown", "bad"));
@@ -289,7 +330,40 @@
     client.subscribe([`${ROOT}/${mission}/+/tlm`, `${ROOT}/${mission}/+/evt`]);
     subscribed = mission;
   }
-  function setNet(k, cls) { const n = $("net"); n.dataset.k = k; n.textContent = t(k); n.className = "pill " + cls; }
+  function setNet(k, cls) {
+    const n = $("net"); n.dataset.k = k; n.dataset.cls = cls;
+    const kind = !DEMO && link ? " · " + t(link.kind === "public" ? "kindPublic" : "kindPrivate") : "";
+    n.textContent = t(k) + kind; n.className = "pill " + (link && link.kind === "public" && cls === "ok" ? "warn" : cls);
+  }
+
+  // ------------------------------------------------------------------ ground link dialog
+  function openLink() {
+    if (DEMO) return;
+    let saved = null;
+    try { saved = JSON.parse(localGet("dm1.link") || sessionStorage.getItem("dm1.link") || "null"); } catch (e) { saved = null; }
+    $("lkHost").value = (saved && saved.host) || "";
+    $("lkUser").value = (saved && saved.username) || "dm1-ground";
+    $("lkPass").value = (saved && saved.password) || "";
+    $("lkRemember").checked = !!localGet("dm1.link");
+    $("lkMsg").textContent = "";
+    $("linkOverlay").classList.add("show");
+  }
+  function closeLink() { $("linkOverlay").classList.remove("show"); }
+  $("linkBtn").addEventListener("click", openLink);
+  $("lkCancel").addEventListener("click", closeLink);
+  $("lkPublic").addEventListener("click", () => {
+    saveLink({ kind: "public" }, $("lkRemember").checked);
+    link = { url: PUBLIC_BROKER, kind: "public" };
+    closeLink(); connect();
+  });
+  $("lkConnect").addEventListener("click", () => {
+    const host = $("lkHost").value.trim(), username = $("lkUser").value.trim(), password = $("lkPass").value;
+    if (!host || !username || !password) { $("lkMsg").textContent = t("needHost"); return; }
+    const h = hostToUrl(host);
+    saveLink({ kind: "private", host: h.host, username, password }, $("lkRemember").checked);
+    link = { url: h.url, username, password, kind: "private" };
+    closeLink(); connect();
+  });
 
   // ------------------------------------------------------------------ demo mode (no broker)
   const demo = {};
@@ -357,7 +431,7 @@
     document.querySelectorAll("[data-i18n]").forEach((el) => { el.textContent = t(el.dataset.i18n); });
     $("metBtn").textContent = metStart ? t("resetMet") : t("startMet");
     $("langBtn").textContent = lang === "en" ? "ES" : "EN";
-    const n = $("net"); if (n.dataset.k) n.textContent = t(n.dataset.k);
+    const n = $("net"); if (n.dataset.k) setNet(n.dataset.k, n.dataset.cls || "warn");
     $("empty").innerHTML = t("waiting", { m: esc(mission) });
     fleet.forEach(render);
   }

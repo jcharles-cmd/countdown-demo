@@ -140,6 +140,7 @@ class FakeMQTT:
 
     def __init__(self, client_id, server, port=0, keepalive=0, **kw):
         self.client_id = client_id
+        self.server, self.port, self.kw = server, port, kw
         self.published = []
         self.subscribed = []
         self.cb = None

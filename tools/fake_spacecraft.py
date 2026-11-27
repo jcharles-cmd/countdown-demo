@@ -7,11 +7,22 @@ Use it to check Mission Control and Grafana before a session.
     python tools/fake_spacecraft.py --callsign TEST-1
     python tools/fake_spacecraft.py --callsign TEST-2 --fault battery   # drains the battery after 30 s
 
+Private broker (recommended): set your cluster URL and the ground login once per terminal, then run as above.
+The password is read from the environment or typed at a prompt, never from the command line.
+
+    macOS/Linux:   export DM1_BROKER=abc123.s1.eu.hivemq.cloud   DM1_USER=dm1-ground
+    Windows (PS):  $env:DM1_BROKER="abc123.s1.eu.hivemq.cloud"; $env:DM1_USER="dm1-ground"
+    (optional)     DM1_PASS=...   otherwise you are asked for it
+
+Without DM1_BROKER the tool uses HiveMQ's public test broker.
+
 Faults: battery (POWER goes red, auto-safe), tumble (ADCS red for 15 s), thermal (THERMAL NO DATA).
 Commands from Mission Control (PING, SAFE, NOMINAL, LED_TEST) are acknowledged.
 """
 import argparse
+import getpass
 import json
+import os
 import math
 import random
 import sys
@@ -41,10 +52,20 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--callsign", default="TEST-1")
     ap.add_argument("--mission", default="DM1")
-    ap.add_argument("--broker", default="broker.hivemq.com")
-    ap.add_argument("--port", type=int, default=1883)
+    ap.add_argument("--broker", default=os.environ.get("DM1_BROKER", "broker.hivemq.com"),
+                    help="cluster URL of your private broker (default: $DM1_BROKER, else the public test broker)")
+    ap.add_argument("--user", default=os.environ.get("DM1_USER"), help="broker username (default: $DM1_USER)")
+    ap.add_argument("--port", type=int, default=None, help="default 8883 with a login (TLS), 1883 without")
+    ap.add_argument("--no-tls", action="store_true", help="plain TCP even with a login (local test brokers only)")
     ap.add_argument("--fault", choices=["none", "battery", "tumble", "thermal"], default="none")
     a = ap.parse_args()
+    a.broker = a.broker.split("://")[-1].split("/")[0].split(":")[0]
+    private = a.broker != "broker.hivemq.com"
+    if private and not a.user:
+        sys.exit("Set DM1_USER (or --user) to your ground login, for example dm1-ground.")
+    password = (os.environ.get("DM1_PASS") or getpass.getpass(f"Password for {a.user}: ")) if private else None
+    tls = private and not a.no_tls
+    port = a.port or (8883 if tls else 1883)
 
     root = f"cdlab/v1/{a.mission}/{a.callsign.upper()}"
     state = {"mode": "NOMINAL", "red": 0, "bat": 4.85}
@@ -70,7 +91,12 @@ def main():
     c = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id=f"{a.callsign}-{random.getrandbits(24):06x}")
     c.will_set(root + "/evt", json.dumps({"sc": a.callsign.upper(), "evt": "LOS"}))
     c.on_message = on_message
-    c.connect(a.broker, a.port, keepalive=30)
+    if private:
+        c.username_pw_set(a.user, password)
+    if tls:
+        c.tls_set()  # checks the broker's certificate against your computer's trusted roots
+    print(f"Broker: {a.broker}:{port} ({'private, TLS' if tls else 'private, no TLS' if private else 'PUBLIC test broker'})")
+    c.connect(a.broker, port, keepalive=30)
     c.subscribe(root + "/cmd")
     c.loop_start()
     t0 = time.time()

@@ -26,7 +26,7 @@ SIL means *software in the loop*: the real flight software runs on a simulated c
 2. Open `config.py`. Change `CALLSIGN = "CHANGE-ME"` to a made-up spacecraft name, like `"HALCON-1"`.
    Never use your real name.
 3. Press the green **Play** button. Watch the serial screen: you should see `AOS`, then one line per second.
-4. Find your spacecraft on **Mission Control**.
+4. Find your spacecraft on **Mission Control**, on the big screen (or the shared screen on a video call).
 5. **Inject a fault.** Turn the battery knob down. What happens to POWER? What does the spacecraft do after
    5 seconds? Ask FLIGHT to send `NOMINAL` once you fix it.
 
