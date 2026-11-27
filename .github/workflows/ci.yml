@@ -1,0 +1,15 @@
+name: flight-software
+on: [push, pull_request]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pytest mpy-cross
+      - name: Compile for MicroPython (catches syntax MicroPython cannot run)
+        run: for f in flight/*.py; do python -m mpy_cross -march=armv7emsp "$f" -o /tmp/$(basename "$f" .py).mpy; done
+      - name: Flight software tests (fake hardware)
+        run: python -m pytest -q

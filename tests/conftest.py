@@ -1,0 +1,167 @@
+"""Fake MicroPython hardware so the flight software can be tested on a laptop (pure SIL).
+
+The fakes stand in for `machine`, `network`, `dht`, MicroPython's extra `time`
+functions and `gc.mem_free`. Tests change FAKE values to inject faults.
+"""
+import gc
+import os
+import sys
+import time
+import types
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "flight"))
+
+# Values the fake sensors return. Tests edit these.
+FAKE = {
+    "adc": {26: 0.24, 28: 0.73, 4: 0.214},  # fraction of 3.3 V per pin
+    "imu_present": True,
+    "gyro_dps": (0.0, 0.0, 0.0),
+    "dht": (24.0, 40.0),  # None = unplugged
+    "wifi": True,
+}
+
+# ---- time: MicroPython extras --------------------------------------------
+_t0 = time.monotonic()
+time.ticks_ms = lambda: int((time.monotonic() - _t0) * 1000)
+time.ticks_us = lambda: int((time.monotonic() - _t0) * 1e6)
+time.ticks_diff = lambda a, b: a - b
+time.ticks_add = lambda a, b: a + b
+time.sleep_ms = lambda ms: None  # run fast in tests
+gc.mem_free = lambda: 150000
+
+# ---- machine ---------------------------------------------------------------
+machine = types.ModuleType("machine")
+
+
+class Pin:
+    OUT = 1
+    IN = 0
+
+    def __init__(self, n, mode=None):
+        self.n = n
+        self._v = 0
+
+    def value(self, v=None):
+        if v is None:
+            return self._v
+        self._v = v
+
+
+class ADC:
+    def __init__(self, pin):
+        self.n = pin.n if isinstance(pin, Pin) else pin
+
+    def read_u16(self):
+        return int(FAKE["adc"][self.n] * 65535)
+
+
+def _s16(v):
+    v = int(v)
+    return (v & 0xFFFF).to_bytes(2, "big")
+
+
+class I2C:
+    def __init__(self, bus, sda=None, scl=None, freq=None):
+        pass
+
+    def writeto_mem(self, addr, reg, data):
+        if not FAKE["imu_present"]:
+            raise OSError(19)
+
+    def readfrom_mem(self, addr, reg, n):
+        if not FAKE["imu_present"]:
+            raise OSError(19)
+        gx, gy, gz = FAKE["gyro_dps"]
+        raw = [0, 0, 16384, int((25 - 36.53) * 340), gx * 131, gy * 131, gz * 131]
+        return b"".join(_s16(v) for v in raw)
+
+
+machine.Pin, machine.ADC, machine.I2C = Pin, ADC, I2C
+sys.modules["machine"] = machine
+
+# ---- dht ---------------------------------------------------------------------
+dht = types.ModuleType("dht")
+
+
+class DHT22:
+    def __init__(self, pin):
+        pass
+
+    def measure(self):
+        if FAKE["dht"] is None:
+            raise OSError(110)
+
+    def temperature(self):
+        return FAKE["dht"][0]
+
+    def humidity(self):
+        return FAKE["dht"][1]
+
+
+dht.DHT22 = DHT22
+sys.modules["dht"] = dht
+
+# ---- network -----------------------------------------------------------------
+network = types.ModuleType("network")
+network.STA_IF = 0
+
+
+class WLAN:
+    def __init__(self, i):
+        self._up = False
+
+    def active(self, a=None):
+        return True
+
+    def scan(self):
+        return [(b"Wokwi-GUEST", b"", 6, -40, 0, 0)]
+
+    def connect(self, ssid, pw):
+        self._up = FAKE["wifi"]
+
+    def isconnected(self):
+        return self._up
+
+    def ifconfig(self):
+        return ("10.0.0.2", "255.255.255.0", "10.0.0.1", "8.8.8.8")
+
+    def status(self, what=None):
+        return -52
+
+
+network.WLAN = WLAN
+sys.modules["network"] = network
+
+
+# ---- fake MQTT client ------------------------------------------------------------
+class FakeMQTT:
+    instances = []
+
+    def __init__(self, client_id, server, port=0, keepalive=0, **kw):
+        self.client_id = client_id
+        self.published = []
+        self.subscribed = []
+        self.cb = None
+        self.inbox = []
+        FakeMQTT.instances.append(self)
+
+    def set_last_will(self, topic, msg, retain=False, qos=0):
+        self.will = (topic, msg)
+
+    def set_callback(self, cb):
+        self.cb = cb
+
+    def connect(self, clean_session=True, timeout=None):
+        pass
+
+    def subscribe(self, t):
+        self.subscribed.append(t)
+
+    def publish(self, topic, msg, retain=False, qos=0):
+        self.published.append((topic, msg))
+
+    def check_msg(self):
+        if self.inbox:
+            topic, msg = self.inbox.pop(0)
+            self.cb(topic.encode(), msg.encode())

@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DM-1 Mission Control</title>
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <header class="bar">
+    <div class="brand">DM-1 MISSION CONTROL<small data-i18n="subtitle">Countdown Demo Mission</small></div>
+    <div class="clock">UTC <b id="utc">--:--:--</b></div>
+    <div class="clock"><span data-i18n="session">SESSION</span> <b id="smet">T+00:00:00</b></div>
+    <button id="metBtn" data-i18n="startMet">Start clock</button>
+    <span id="net" class="pill warn">GROUND NET …</span>
+    <span class="spacer"></span>
+    <label class="clock"><span data-i18n="mission">Mission</span>
+      <input id="mission" size="6" value="DM1" aria-label="Mission ID">
+    </label>
+    <button id="pollBtn" class="primary" data-i18n="poll">GO / NO-GO poll</button>
+    <a href="orbit.html" data-i18n="orbitLink">Orbit sandbox</a>
+    <button id="langBtn">ES</button>
+  </header>
+
+  <main>
+    <section>
+      <h2 data-i18n="fleet">SPACECRAFT</h2>
+      <div id="grid" class="grid"></div>
+      <div id="empty" class="empty"></div>
+    </section>
+    <aside>
+      <div class="card">
+        <h2 data-i18n="events">EVENT LOG</h2>
+        <ul id="log" class="log"></ul>
+        <div class="cmds"><button id="exportBtn" data-i18n="export">Export log (CSV)</button></div>
+      </div>
+    </aside>
+  </main>
+
+  <div id="overlay" class="overlay">
+    <div class="poll">
+      <h3 data-i18n="pollTitle">GO / NO-GO poll</h3>
+      <div class="who" id="pollWho"></div>
+      <select id="pollPick" aria-label="Spacecraft"></select>
+      <div id="pollRows"></div>
+      <div id="pollVerdict" class="verdict"></div>
+      <div class="cmds" style="justify-content:flex-end"><button id="pollClose" data-i18n="close">Close</button></div>
+    </div>
+  </div>
+
+  <p class="foot"><span data-i18n="foot">Telemetry comes from each spacecraft's own health checks. Add ?demo=1 to the address for a practice run with two simulated spacecraft.</span>
+    · <a href="student-guide.html">Student guide</a> · <a href="guia-estudiante.html">Guía del estudiante</a></p>
+
+  <script src="https://unpkg.com/mqtt@5/dist/mqtt.min.js"></script>
+  <script src="assets/mc.js"></script>
+</body>
+</html>

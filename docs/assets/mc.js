@@ -1,0 +1,401 @@
+/* DM-1 Mission Control. Subscribes to spacecraft telemetry over MQTT (WebSockets),
+   shows each spacecraft's self-reported health, logs events, and sends commands.
+   Query options: ?mission=DM1  ?lang=es  ?demo=1  ?broker=wss://host:port/path */
+(function () {
+  "use strict";
+
+  const Q = new URLSearchParams(location.search);
+  const BROKER = Q.get("broker") || "wss://broker.hivemq.com:8884/mqtt";
+  const ROOT = "cdlab/v1";
+  const DEMO = Q.get("demo") === "1";
+  const MAX_SC = 12;
+  const HIST = 90;
+
+  // ------------------------------------------------------------------ language
+  const T = {
+    en: {
+      subtitle: "Countdown Demo Mission", session: "SESSION", startMet: "Start clock", resetMet: "Reset clock",
+      mission: "Mission", poll: "GO / NO-GO poll", orbitLink: "Orbit sandbox", fleet: "SPACECRAFT",
+      events: "EVENT LOG", export: "Export log (CSV)", pollTitle: "GO / NO-GO poll", close: "Close",
+      foot: "Telemetry comes from each spacecraft's own health checks. Add ?demo=1 to the address for a practice run with two simulated spacecraft.",
+      waiting: "Waiting for spacecraft on mission <code>{m}</code>…<br>Set <code>CALLSIGN</code> and <code>MISSION = \"{m}\"</code> in <code>config.py</code>, then press Play in Wokwi or power the FlatSat.",
+      netOk: "GROUND NET: UP", netWait: "GROUND NET: CONNECTING", netDown: "GROUND NET: DOWN", netDemo: "GROUND NET: DEMO",
+      POWER: "POWER", THERMAL: "THERMAL", ADCS: "ADCS", SUN: "SUN", COMMS: "COMMS",
+      GREEN: "GREEN", YELLOW: "YELLOW", RED: "RED", "NO DATA": "NO DATA",
+      lit: "SUNLIT", eclipse: "ECLIPSE", aos: "AOS", los: "LOS", pkt: "pkt", ago: "s ago",
+      sendQ: "SEND {c}?", sent: "Command {c} sent to {s}", ack: "{s} ACK {c}", nak: "{s} NAK {c}",
+      aosEvt: "{s} acquisition of signal (AOS)", losEvt: "{s} loss of signal (LOS)",
+      change: "{s} {sub} {a} → {b}", mode: "{s} mode {a} → {b}", autoSafe: "{s} put itself in SAFE mode ({w})",
+      pollWho: "FLIGHT polls each position for {s}", go: "GO", nogo: "NO-GO",
+      verdictGo: "{s} IS GO", verdictNo: "{s} IS NO-GO — HOLD", none: "No spacecraft yet",
+      co: {
+        POWER: (v, st) => `<b>FLIGHT, POWER.</b> Battery ${v} volts, ${st}.`,
+        THERMAL: (v, st) => `<b>FLIGHT, THERMAL.</b> Air temperature ${v} degrees C, ${st}.`,
+        ADCS: (v, st) => `<b>FLIGHT, ADCS.</b> Rotation rate ${v} degrees per second, ${st}.`,
+        SUN: (v, st) => `<b>FLIGHT, ADCS.</b> Sun sensor ${v} percent, ${st}.`,
+        COMMS: (v, st) => `<b>FLIGHT, COMMS.</b> Signal ${v} dBm, ${st}.`,
+      },
+    },
+    es: {
+      subtitle: "Misión de Demostración Cuenta Regresiva", session: "SESIÓN", startMet: "Iniciar reloj", resetMet: "Reiniciar reloj",
+      mission: "Misión", poll: "Sondeo GO / NO-GO", orbitLink: "Simulador de órbitas", fleet: "NAVES",
+      events: "BITÁCORA DE EVENTOS", export: "Exportar bitácora (CSV)", pollTitle: "Sondeo GO / NO-GO", close: "Cerrar",
+      foot: "La telemetría viene de las revisiones de salud de cada nave. Agrega ?demo=1 a la dirección para practicar con dos naves simuladas.",
+      waiting: "Esperando naves en la misión <code>{m}</code>…<br>Pon <code>CALLSIGN</code> y <code>MISSION = \"{m}\"</code> en <code>config.py</code>, luego presiona Play en Wokwi o enciende el FlatSat.",
+      netOk: "RED TERRESTRE: ACTIVA", netWait: "RED TERRESTRE: CONECTANDO", netDown: "RED TERRESTRE: CAÍDA", netDemo: "RED TERRESTRE: DEMO",
+      POWER: "ENERGÍA", THERMAL: "TÉRMICO", ADCS: "ADCS", SUN: "SOL", COMMS: "COMUNIC.",
+      GREEN: "VERDE", YELLOW: "AMARILLO", RED: "ROJO", "NO DATA": "SIN DATOS",
+      lit: "ILUMINADA", eclipse: "ECLIPSE", aos: "AOS", los: "LOS", pkt: "paq", ago: "s",
+      sendQ: "¿ENVIAR {c}?", sent: "Comando {c} enviado a {s}", ack: "{s} ACK {c}", nak: "{s} NAK {c}",
+      aosEvt: "{s} adquisición de señal (AOS)", losEvt: "{s} pérdida de señal (LOS)",
+      change: "{s} {sub} {a} → {b}", mode: "{s} modo {a} → {b}", autoSafe: "{s} entró sola a modo SEGURO ({w})",
+      pollWho: "FLIGHT sondea cada posición para {s}", go: "GO", nogo: "NO-GO",
+      verdictGo: "{s} ESTÁ GO", verdictNo: "{s} ESTÁ NO-GO — ESPERA", none: "Aún no hay naves",
+      co: {
+        POWER: (v, st) => `<b>FLIGHT, ENERGÍA.</b> Batería ${v} volts, ${st}.`,
+        THERMAL: (v, st) => `<b>FLIGHT, TÉRMICO.</b> Temperatura del aire ${v} grados C, ${st}.`,
+        ADCS: (v, st) => `<b>FLIGHT, ADCS.</b> Velocidad de giro ${v} grados por segundo, ${st}.`,
+        SUN: (v, st) => `<b>FLIGHT, ADCS.</b> Sensor de sol ${v} por ciento, ${st}.`,
+        COMMS: (v, st) => `<b>FLIGHT, COMUNICACIONES.</b> Señal ${v} dBm, ${st}.`,
+      },
+    },
+  };
+  let lang = (Q.get("lang") || localGet("dm1.lang") || "en") === "es" ? "es" : "en";
+  const t = (k, vars) => {
+    let s = T[lang][k] ?? T.en[k] ?? k;
+    if (vars) for (const [a, b] of Object.entries(vars)) s = s.split("{" + a + "}").join(b);
+    return s;
+  };
+  function localGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function localSet(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* ignore */ } }
+
+  // ------------------------------------------------------------------ state
+  const HNAMES = ["GREEN", "YELLOW", "RED", "NO DATA"];
+  const SUBS = [
+    { key: "POWER", h: "h_pwr", fmt: (p) => num(p.bat_v, 2, " V") },
+    { key: "THERMAL", h: "h_thm", fmt: (p) => num(p.air_c, 1, " °C") + (p.rh == null ? "" : "  " + num(p.rh, 0, "%")) },
+    { key: "ADCS", h: "h_adcs", fmt: (p) => num(p.rate, 1, " °/s") },
+    { key: "SUN", h: null, fmt: (p) => num(p.sun, 0, "%") },
+    { key: "COMMS", h: "h_com", fmt: (p) => p.rssi == null ? "LINK" : num(p.rssi, 0, " dBm") },
+  ];
+  let mission = (Q.get("mission") || "DM1").toUpperCase();
+  const fleet = new Map(); // callsign -> {last, rx, hist:{bat_v:[], air_c:[]}, aos, el}
+  const events = [];
+  let client = null;
+  let metStart = null;
+
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const num = (v, d, u) => (v == null || isNaN(v) ? "--" : Number(v).toFixed(d) + u);
+  const utcStr = (d) => d.toISOString().slice(11, 19);
+  const metStr = (s) => { s = Math.max(0, Math.floor(s)); const p = (n) => String(n).padStart(2, "0"); return `T+${p(Math.floor(s / 3600))}:${p(Math.floor(s / 60) % 60)}:${p(s % 60)}`; };
+  const validCs = (s) => /^[A-Z0-9-]{1,16}$/.test(s);
+
+  // ------------------------------------------------------------------ events
+  function log(msg, cls) {
+    const now = new Date();
+    events.unshift({ utc: now.toISOString(), met: metStart ? metStr((now - metStart) / 1000) : "", msg, cls: cls || "" });
+    if (events.length > 400) events.pop();
+    const li = document.createElement("li");
+    li.innerHTML = `<span class="t">${utcStr(now)}Z</span> <span class="${cls || ""}"></span>`;
+    li.lastChild.textContent = msg;
+    $("log").prepend(li);
+    while ($("log").children.length > 200) $("log").lastChild.remove();
+  }
+
+  // ------------------------------------------------------------------ telemetry in
+  function onTelemetry(cs, p) {
+    let sc = fleet.get(cs);
+    if (!sc) {
+      if (fleet.size >= MAX_SC) return;
+      sc = { cs, last: null, rx: 0, hist: { bat_v: [], air_c: [] }, aos: false, el: null };
+      fleet.set(cs, sc);
+      buildCard(sc);
+    }
+    const prev = sc.last;
+    if (!sc.aos) { sc.aos = true; log(t("aosEvt", { s: cs }), "ok"); }
+    if (prev) {
+      for (const sub of SUBS) {
+        if (!sub.h || prev[sub.h] === p[sub.h]) continue;
+        const cls = p[sub.h] === 2 ? "bad" : p[sub.h] === 0 ? "ok" : "warn";
+        log(t("change", { s: cs, sub: t(sub.key), a: t(HNAMES[prev[sub.h]] || "?"), b: t(HNAMES[p[sub.h]] || "?") }), cls);
+      }
+      if (prev.mode !== p.mode) log(t("mode", { s: cs, a: prev.mode, b: p.mode }), p.mode === "SAFE" ? "warn" : "ok");
+      if (prev.lit !== p.lit) log(`${cs} ${p.lit ? t("lit") : t("eclipse")}`, "info");
+    }
+    sc.last = p;
+    sc.rx = Date.now();
+    for (const k of ["bat_v", "air_c"]) { sc.hist[k].push(p[k]); if (sc.hist[k].length > HIST) sc.hist[k].shift(); }
+    render(sc);
+  }
+
+  function onEvent(cs, e) {
+    if (!fleet.has(cs) && e.evt !== "AOS") return;
+    const sc = fleet.get(cs);
+    if (e.evt === "ACK") log(t("ack", { s: cs, c: e.cmd }), "ok");
+    else if (e.evt === "NAK") log(t("nak", { s: cs, c: e.cmd }), "warn");
+    else if (e.evt === "AUTO_SAFE") log(t("autoSafe", { s: cs, w: e.why || "" }), "bad");
+    else if (e.evt === "LOS" && sc) { sc.aos = false; log(t("losEvt", { s: cs }), "bad"); render(sc); }
+  }
+
+  // ------------------------------------------------------------------ cards
+  function buildCard(sc) {
+    $("empty").style.display = "none";
+    const el = document.createElement("div");
+    el.className = "card";
+    el.innerHTML = `
+      <div class="card-head">
+        <span class="light big s3" data-r="all"></span>
+        <span class="callsign"></span>
+        <span class="spacer" style="flex:1"></span>
+        <span class="pill" data-r="mode"></span>
+        <span class="pill" data-r="aos"></span>
+      </div>
+      <div class="rows">${SUBS.map((s) => `
+        <span class="light s3" data-r="l-${s.key}"></span><span class="name" data-r="n-${s.key}"></span>
+        <span class="val" data-r="v-${s.key}">--</span><span class="stat" data-r="s-${s.key}"></span>`).join("")}
+      </div>
+      <div class="sparks">
+        <div><label data-r="n2-POWER"></label><canvas class="spark" data-r="sp-bat_v"></canvas></div>
+        <div><label data-r="n2-THERMAL"></label><canvas class="spark" data-r="sp-air_c"></canvas></div>
+      </div>
+      <div class="callout" data-r="callout"></div>
+      <div class="cmds">${["PING", "SAFE", "NOMINAL", "LED_TEST"].map((c) => `<button data-cmd="${c}">${c}</button>`).join("")}</div>
+      <div class="meta"><span data-r="seq"></span><span data-r="age"></span></div>`;
+    el.querySelector(".callsign").textContent = sc.cs;
+    el.querySelectorAll("[data-cmd]").forEach((b) => b.addEventListener("click", () => armOrSend(b, sc.cs)));
+    sc.el = el;
+    sc.coIdx = 0;
+    $("grid").appendChild(el);
+    render(sc);
+  }
+
+  const R = (sc, k) => sc.el.querySelector(`[data-r="${k}"]`);
+  const setLight = (el, code) => { el.className = el.className.replace(/\bs(\d|info|dark)\b/g, "").trim() + " s" + code; };
+
+  function render(sc) {
+    if (!sc.el) return;
+    const p = sc.last || {};
+    const stale = !sc.aos || staleFor(sc);
+    sc.el.classList.toggle("los", stale);
+    setLight(R(sc, "all"), p.h_all ?? 3);
+    const aos = R(sc, "aos");
+    aos.textContent = stale ? t("los") : t("aos");
+    aos.className = "pill " + (stale ? "bad" : "ok");
+    const mode = R(sc, "mode");
+    mode.textContent = p.mode || "--";
+    mode.className = "pill " + (p.mode === "SAFE" ? "warn" : "info");
+    for (const s of SUBS) {
+      R(sc, "n-" + s.key).textContent = t(s.key);
+      R(sc, "v-" + s.key).textContent = sc.last ? s.fmt(p) : "--";
+      if (s.h) {
+        setLight(R(sc, "l-" + s.key), p[s.h] ?? 3);
+        R(sc, "s-" + s.key).textContent = t(HNAMES[p[s.h] ?? 3]);
+      } else {
+        setLight(R(sc, "l-" + s.key), p.lit ? "info" : "dark");
+        R(sc, "s-" + s.key).textContent = p.lit ? t("lit") : t("eclipse");
+      }
+    }
+    R(sc, "n2-POWER").textContent = t("POWER") + " (V)";
+    R(sc, "n2-THERMAL").textContent = t("THERMAL") + " (°C)";
+    spark(R(sc, "sp-bat_v"), sc.hist.bat_v, "#2fd17a");
+    spark(R(sc, "sp-air_c"), sc.hist.air_c, "#f4c542");
+    R(sc, "seq").textContent = p.seq ? `${t("pkt")} #${p.seq}  MET ${metStr(p.met || 0)}` : "";
+    R(sc, "age").textContent = sc.rx ? `${Math.round((Date.now() - sc.rx) / 1000)}${t("ago")}` : "";
+    renderCallout(sc);
+  }
+
+  function renderCallout(sc) {
+    const p = sc.last;
+    if (!p) { R(sc, "callout").innerHTML = ""; return; }
+    const s = SUBS[sc.coIdx % SUBS.length];
+    const st = s.h ? t(HNAMES[p[s.h] ?? 3]) : (p.lit ? t("lit") : t("eclipse"));
+    const v = { POWER: num(p.bat_v, 1, ""), THERMAL: num(p.air_c, 0, ""), ADCS: num(p.rate, 0, ""), SUN: num(p.sun, 0, ""), COMMS: p.rssi == null ? "--" : String(p.rssi) }[s.key];
+    R(sc, "callout").innerHTML = T[lang].co[s.key](esc(v), esc(st));
+  }
+
+  function staleFor(sc) {
+    const period = sc.last && sc.last.mode === "SAFE" ? 5 : 1;
+    return Date.now() - sc.rx > period * 3500;
+  }
+
+  function spark(cv, data, color) {
+    const w = cv.clientWidth || 140, h = cv.clientHeight || 34, dpr = window.devicePixelRatio || 1;
+    if (cv.width !== w * dpr) { cv.width = w * dpr; cv.height = h * dpr; }
+    const g = cv.getContext("2d");
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.clearRect(0, 0, w, h);
+    const vals = data.filter((v) => v != null);
+    if (vals.length < 2) return;
+    let lo = Math.min(...vals), hi = Math.max(...vals);
+    if (hi - lo < 0.5) { const m = (hi + lo) / 2; lo = m - 0.25; hi = m + 0.25; }
+    g.strokeStyle = color; g.lineWidth = 1.6; g.beginPath();
+    let first = true;
+    data.forEach((v, i) => {
+      if (v == null) { first = true; return; }
+      const x = (i / (Math.max(data.length, 30) - 1)) * w, y = h - 3 - ((v - lo) / (hi - lo)) * (h - 6);
+      if (first) { g.moveTo(x, y); first = false; } else g.lineTo(x, y);
+    });
+    g.stroke();
+  }
+
+  // ------------------------------------------------------------------ commands
+  function armOrSend(btn, cs) {
+    const c = btn.dataset.cmd;
+    if (btn.classList.contains("armed")) {
+      clearTimeout(btn._t);
+      btn.classList.remove("armed");
+      btn.textContent = c;
+      sendCommand(cs, c);
+      return;
+    }
+    btn.classList.add("armed");
+    btn.textContent = t("sendQ", { c });
+    btn._t = setTimeout(() => { btn.classList.remove("armed"); btn.textContent = c; }, 3000);
+  }
+
+  function sendCommand(cs, c) {
+    log(t("sent", { c, s: cs }), "info");
+    if (DEMO) { demoCommand(cs, c); return; }
+    if (client && client.connected) client.publish(`${ROOT}/${mission}/${cs}/cmd`, c);
+  }
+
+  // ------------------------------------------------------------------ MQTT
+  function connect() {
+    if (DEMO) { setNet("netDemo", "info"); startDemo(); return; }
+    if (!window.mqtt) { setNet("netDown", "bad"); return; }
+    setNet("netWait", "warn");
+    client = window.mqtt.connect(BROKER, { clientId: "dm1-mc-" + Math.random().toString(16).slice(2, 10), clean: true, reconnectPeriod: 3000, connectTimeout: 10000 });
+    client.on("connect", () => { setNet("netOk", "ok"); subscribe(); });
+    client.on("reconnect", () => setNet("netWait", "warn"));
+    client.on("offline", () => setNet("netDown", "bad"));
+    client.on("error", () => setNet("netDown", "bad"));
+    client.on("message", (topic, buf) => {
+      const parts = topic.split("/"); // cdlab/v1/<mission>/<cs>/<kind>
+      if (parts.length !== 5 || parts[2] !== mission) return;
+      const cs = parts[3];
+      if (!validCs(cs)) return;
+      let msg;
+      try { msg = JSON.parse(buf.toString()); } catch (e) { return; }
+      if (typeof msg !== "object" || msg === null) return;
+      if (parts[4] === "tlm") onTelemetry(cs, msg);
+      else if (parts[4] === "evt") onEvent(cs, msg);
+    });
+  }
+  let subscribed = null;
+  function subscribe() {
+    if (!client || !client.connected) return;
+    if (subscribed) client.unsubscribe([`${ROOT}/${subscribed}/+/tlm`, `${ROOT}/${subscribed}/+/evt`]);
+    client.subscribe([`${ROOT}/${mission}/+/tlm`, `${ROOT}/${mission}/+/evt`]);
+    subscribed = mission;
+  }
+  function setNet(k, cls) { const n = $("net"); n.dataset.k = k; n.textContent = t(k); n.className = "pill " + cls; }
+
+  // ------------------------------------------------------------------ demo mode (no broker)
+  const demo = {};
+  function startDemo() {
+    for (const cs of ["HALCON-1", "NOVA-7"]) demo[cs] = { seq: 0, t0: Date.now(), mode: "NOMINAL", bat: 4.85, red: 0 };
+    setInterval(() => {
+      for (const [cs, d] of Object.entries(demo)) {
+        const period = d.mode === "SAFE" ? 5 : 1;
+        if (d.next && Date.now() < d.next) continue;
+        d.next = Date.now() + period * 1000;
+        d.seq++;
+        const s = (Date.now() - d.t0) / 1000;
+        if (cs === "NOVA-7" && s > 40 && s < 70) d.bat = Math.max(4.0, d.bat - 0.04); else d.bat += (4.85 - d.bat) * 0.1;
+        const p = { sc: cs, seq: d.seq, met: s, mode: d.mode, bat_v: +(d.bat + (Math.random() - .5) * .02).toFixed(2),
+          air_c: +(24 + Math.sin(s / 30) * 1.5 + (cs === "HALCON-1" ? 0.8 : 0)).toFixed(1), rh: 40,
+          rate: +(cs === "HALCON-1" && s > 20 && s < 30 ? 35 + Math.random() * 5 : Math.random() * 0.6).toFixed(1),
+          sun: Math.round(50 + 45 * Math.sin(s / 15)), rssi: -50 - Math.round(Math.random() * 6), mem: 150000 };
+        p.lit = p.sun >= 40 ? 1 : 0;
+        const chk = (v, a, b, c, e) => (v < a || v > e ? 2 : v < b || v > c ? 1 : 0);
+        p.h_pwr = chk(p.bat_v, 4.3, 4.6, 5.6, 6.0); p.h_thm = chk(p.air_c, -10, 0, 40, 50);
+        p.h_adcs = chk(p.rate, -1, -1, 10, 30); p.h_com = chk(p.rssi, -85, -70, 0, 10);
+        p.h_all = Math.max(p.h_pwr, p.h_thm, p.h_adcs, p.h_com);
+        d.red = p.h_pwr === 2 ? d.red + 1 : 0;
+        if (d.mode === "NOMINAL" && d.red >= 5) { d.mode = "SAFE"; p.mode = "SAFE"; onEvent(cs, { evt: "AUTO_SAFE", why: "POWER red" }); }
+        onTelemetry(cs, p);
+      }
+    }, 250);
+  }
+  function demoCommand(cs, c) {
+    const d = demo[cs]; if (!d) return;
+    setTimeout(() => {
+      if (c === "SAFE") d.mode = "SAFE";
+      if (c === "NOMINAL") { d.mode = "NOMINAL"; d.red = 0; }
+      onEvent(cs, { evt: "ACK", cmd: c });
+    }, 400);
+  }
+
+  // ------------------------------------------------------------------ poll
+  function openPoll() {
+    const pick = $("pollPick");
+    pick.innerHTML = "";
+    for (const cs of fleet.keys()) { const o = document.createElement("option"); o.value = o.textContent = cs; pick.appendChild(o); }
+    $("overlay").classList.add("show");
+    drawPoll();
+  }
+  function drawPoll() {
+    const cs = $("pollPick").value;
+    const sc = fleet.get(cs);
+    if (!sc || !sc.last) { $("pollWho").textContent = t("none"); $("pollRows").innerHTML = ""; $("pollVerdict").textContent = ""; return; }
+    $("pollWho").textContent = t("pollWho", { s: cs });
+    const p = sc.last;
+    let allGo = !staleFor(sc);
+    $("pollRows").innerHTML = SUBS.filter((s) => s.h).map((s) => {
+      const h = p[s.h] ?? 3; const go = h === 0 || h === 1; if (!go) allGo = false;
+      return `<div class="row"><span class="light s${h}"></span>${esc(t(s.key))}<span class="go ${go ? "go-y" : "go-n"}">${go ? t("go") : t("nogo")}</span></div>`;
+    }).join("");
+    const v = $("pollVerdict");
+    v.textContent = allGo ? t("verdictGo", { s: cs }) : t("verdictNo", { s: cs });
+    v.className = "verdict " + (allGo ? "go-y" : "go-n");
+  }
+
+  // ------------------------------------------------------------------ UI wiring
+  function applyLang() {
+    document.documentElement.lang = lang;
+    document.querySelectorAll("[data-i18n]").forEach((el) => { el.textContent = t(el.dataset.i18n); });
+    $("metBtn").textContent = metStart ? t("resetMet") : t("startMet");
+    $("langBtn").textContent = lang === "en" ? "ES" : "EN";
+    const n = $("net"); if (n.dataset.k) n.textContent = t(n.dataset.k);
+    $("empty").innerHTML = t("waiting", { m: esc(mission) });
+    fleet.forEach(render);
+  }
+  $("langBtn").addEventListener("click", () => { lang = lang === "en" ? "es" : "en"; localSet("dm1.lang", lang); applyLang(); });
+  $("metBtn").addEventListener("click", () => { metStart = metStart ? null : new Date(); applyLang(); });
+  $("mission").value = mission;
+  $("mission").addEventListener("change", (e) => {
+    const m = e.target.value.toUpperCase().replace(/[^A-Z0-9-]/g, "").slice(0, 12) || "DM1";
+    e.target.value = m; mission = m;
+    fleet.forEach((sc) => sc.el && sc.el.remove()); fleet.clear();
+    $("empty").style.display = "";
+    applyLang(); subscribe();
+  });
+  $("pollBtn").addEventListener("click", openPoll);
+  $("pollPick").addEventListener("change", drawPoll);
+  $("pollClose").addEventListener("click", () => $("overlay").classList.remove("show"));
+  $("exportBtn").addEventListener("click", () => {
+    const rows = [["utc", "session_met", "event"], ...events.slice().reverse().map((e) => [e.utc, e.met, e.msg])];
+    const csv = rows.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(",")).join("\n");
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
+    a.download = `${mission}-event-log.csv`;
+    a.click();
+  });
+
+  setInterval(() => {
+    const now = new Date();
+    $("utc").textContent = utcStr(now);
+    $("smet").textContent = metStart ? metStr((now - metStart) / 1000) : "T+00:00:00";
+    fleet.forEach((sc) => {
+      const stale = staleFor(sc);
+      if (sc.aos && stale) { sc.aos = false; log(t("losEvt", { s: sc.cs }), "bad"); }
+      render(sc);
+    });
+    if ($("overlay").classList.contains("show")) drawPoll();
+  }, 1000);
+  setInterval(() => fleet.forEach((sc) => { sc.coIdx++; renderCallout(sc); }), 4000);
+
+  applyLang();
+  connect();
+})();

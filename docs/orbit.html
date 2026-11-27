@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DM-1 Orbit Sandbox</title>
+  <link rel="stylesheet" href="assets/style.css">
+  <style>
+    .wrap { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 18px; padding: 18px 20px 40px; }
+    @media (max-width: 950px) { .wrap { grid-template-columns: 1fr; } }
+    #sky { width: min(100%, 80vh); aspect-ratio: 1 / 1; margin: 0 auto; background: radial-gradient(#0e1630, #070b18); border-radius: 14px; border: 1px solid var(--line); display: block; }
+    .ctl label { display: block; font-size: 13px; color: var(--muted); margin: 14px 0 4px; letter-spacing: .05em; }
+    .ctl input[type=range] { width: 100%; }
+    .big { font-family: var(--mono); font-size: 24px; }
+    .result { margin-top: 14px; padding: 12px; border-radius: 10px; background: #0e1730; border-left: 3px solid var(--blue); min-height: 54px; line-height: 1.4; }
+    .facts { font-size: 14px; line-height: 1.5; color: var(--muted); }
+    .facts b { color: var(--text); font-family: var(--mono); }
+    table.scale { width: 100%; border-collapse: collapse; font-size: 14px; margin-top: 8px; }
+    table.scale td, table.scale th { padding: 6px 4px; border-bottom: 1px solid var(--line); text-align: left; }
+    table.scale th { color: var(--muted); font-weight: 600; }
+    .presets { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  </style>
+</head>
+<body>
+  <header class="bar">
+    <div class="brand">DM-1 ORBIT SANDBOX<small data-i18n="sub">Newton's cannon: how fast do you need to go?</small></div>
+    <span class="spacer"></span>
+    <a href="index.html" data-i18n="back">Mission control</a>
+    <button id="langBtn">ES</button>
+  </header>
+  <div class="wrap">
+    <canvas id="sky" width="900" height="900"></canvas>
+    <div class="card ctl">
+      <label><span data-i18n="alt">Launch altitude</span>: <b class="big" id="altV"></b> km</label>
+      <input id="alt" type="range" min="100" max="2000" step="10" value="420">
+      <label><span data-i18n="spd">Sideways speed</span>: <b class="big" id="spdV"></b> km/s</label>
+      <input id="spd" type="range" min="0" max="12" step="0.01" value="5">
+      <div class="presets">
+        <button data-v="2" data-i18n="p1">Too slow</button>
+        <button data-v="circ" data-i18n="p2">Circular orbit</button>
+        <button data-v="9" data-i18n="p3">Oval orbit</button>
+        <button data-v="esc" data-i18n="p4">Escape!</button>
+      </div>
+      <label data-i18n="warp">Time warp</label>
+      <input id="warp" type="range" min="1" max="40" step="1" value="12">
+      <div class="cmds" style="margin-top:14px">
+        <button id="fire" class="primary" data-i18n="fire">FIRE</button>
+        <button id="clear" data-i18n="clear">Clear</button>
+      </div>
+      <div class="result" id="result"></div>
+      <p class="facts" id="facts"></p>
+      <h2 style="margin-top:18px" data-i18n="scaleT">SPACE TO SCALE</h2>
+      <p class="facts" data-i18n="scaleP">If Earth were a basketball (24 cm across):</p>
+      <table class="scale" id="scale"></table>
+    </div>
+  </div>
+<script>
+(function () {
+  "use strict";
+  const GM = 398600.4418, RE = 6371; // km^3/s^2, km
+  const L = {
+    en: { sub: "Newton's cannon: how fast do you need to go?", back: "Mission control", alt: "Launch altitude", spd: "Sideways speed",
+      p1: "Too slow", p2: "Circular orbit", p3: "Oval orbit", p4: "Escape!", warp: "Time warp", fire: "FIRE", clear: "Clear",
+      scaleT: "SPACE TO SCALE", scaleP: "If Earth were a basketball (24 cm across):",
+      ready: "Pick a speed and press FIRE.", flying: "Flying… T+{t}", crash: "It fell back to Earth after {t} minutes, {d} km downrange. Not fast enough to miss the ground.",
+      orbit: "ORBIT! It keeps falling around Earth. One lap takes {p} minutes. Lowest point {lo} km, highest {hi} km.",
+      escape: "ESCAPE! At {v} km/s it is faster than escape speed and leaves Earth for good.",
+      facts: "At {a} km, circular orbit speed is <b>{vc} km/s</b> ({kmh} km/h) and one lap takes <b>{p} min</b>. Escape speed is <b>{ve} km/s</b>.",
+      what: "", earth: "Earth", iss: "Space station (ISS), 420 km up", geo: "Geostationary satellites, 35,786 km up", moon: "The Moon, 384,400 km away", space: "Where space starts, 100 km up",
+      size: "a basketball", c1: "{x} cm above the surface", c2: "{x} m away, the size of a tennis ball" },
+    es: { sub: "El cañón de Newton: ¿qué tan rápido hay que ir?", back: "Control de misión", alt: "Altitud de lanzamiento", spd: "Velocidad lateral",
+      p1: "Muy lento", p2: "Órbita circular", p3: "Órbita ovalada", p4: "¡Escape!", warp: "Acelerar tiempo", fire: "DISPARAR", clear: "Borrar",
+      scaleT: "EL ESPACIO A ESCALA", scaleP: "Si la Tierra fuera un balón de básquetbol (24 cm):",
+      ready: "Elige una velocidad y presiona DISPARAR.", flying: "En vuelo… T+{t}", crash: "Cayó a la Tierra después de {t} minutos, a {d} km de distancia. No fue suficiente para no tocar el suelo.",
+      orbit: "¡ÓRBITA! Sigue cayendo alrededor de la Tierra. Una vuelta tarda {p} minutos. Punto más bajo {lo} km, más alto {hi} km.",
+      escape: "¡ESCAPE! A {v} km/s va más rápido que la velocidad de escape y deja la Tierra para siempre.",
+      facts: "A {a} km, la velocidad de órbita circular es <b>{vc} km/s</b> ({kmh} km/h) y una vuelta tarda <b>{p} min</b>. La velocidad de escape es <b>{ve} km/s</b>.",
+      earth: "Tierra", iss: "Estación espacial (ISS), a 420 km", geo: "Satélites geoestacionarios, a 35,786 km", moon: "La Luna, a 384,400 km", space: "Donde empieza el espacio, a 100 km",
+      size: "un balón de básquetbol", c1: "a {x} cm de la superficie", c2: "a {x} m, del tamaño de una pelota de tenis" },
+  };
+  let lang;
+  try { lang = new URLSearchParams(location.search).get("lang") || localStorage.getItem("dm1.lang") || "en"; } catch (e) { lang = "en"; }
+  lang = lang === "es" ? "es" : "en";
+  const tr = (k, v) => { let s = L[lang][k] ?? L.en[k] ?? k; if (v) for (const [a, b] of Object.entries(v)) s = s.split("{" + a + "}").join(b); return s; };
+  const $ = (id) => document.getElementById(id);
+  const cv = $("sky"), g = cv.getContext("2d");
+  const VIEW = RE * 2.6; // km across half the canvas
+  let trails = [], shot = null;
+
+  const vcirc = (r) => Math.sqrt(GM / r);
+  function toPx(x, y) { const s = cv.width / 2 / VIEW; return [cv.width / 2 + x * s, cv.height / 2 - y * s]; }
+
+  function drawScene() {
+    g.clearRect(0, 0, cv.width, cv.height);
+    const s = cv.width / 2 / VIEW, [cx, cy] = toPx(0, 0);
+    // stars
+    g.fillStyle = "#ffffff55";
+    for (let i = 0; i < 120; i++) { const a = (i * 137.5) % 360, r = (i * 97) % 450; g.fillRect(cx + Math.cos(a) * r * 1.1, cy + Math.sin(a) * r * 1.1, 1.5, 1.5); }
+    // atmosphere / space line at 100 km, ISS ring
+    ring(RE + 100, "#5aa9ff55", []);
+    ring(RE + 420, "#ffffff33", [6, 6]);
+    // Earth
+    const grd = g.createRadialGradient(cx - RE * s * .3, cy - RE * s * .3, RE * s * .1, cx, cy, RE * s);
+    grd.addColorStop(0, "#3b8ee8"); grd.addColorStop(1, "#123d7a");
+    g.fillStyle = grd; g.beginPath(); g.arc(cx, cy, RE * s, 0, Math.PI * 2); g.fill();
+    // cannon tower at launch altitude
+    const alt = +$("alt").value; const [tx, ty] = toPx(0, RE + alt); const [bx, by] = toPx(0, RE);
+    g.strokeStyle = "#c9d3ee"; g.lineWidth = 3; g.beginPath(); g.moveTo(bx, by); g.lineTo(tx, ty); g.stroke();
+    g.fillStyle = "#ff8a3d"; g.fillRect(tx - 5, ty - 5, 10, 10);
+    // trails
+    for (const tr of trails) {
+      g.strokeStyle = tr.color; g.lineWidth = 2; g.beginPath();
+      tr.pts.forEach(([x, y], i) => { const [px, py] = toPx(x, y); i ? g.lineTo(px, py) : g.moveTo(px, py); });
+      g.stroke();
+    }
+    if (shot) { const [px, py] = toPx(shot.x, shot.y); g.fillStyle = "#fff"; g.beginPath(); g.arc(px, py, 5, 0, Math.PI * 2); g.fill(); }
+    function ring(r, col, dash) { g.setLineDash(dash); g.strokeStyle = col; g.lineWidth = 1.5; g.beginPath(); g.arc(cx, cy, r * s, 0, Math.PI * 2); g.stroke(); g.setLineDash([]); }
+  }
+
+  function fire() {
+    const alt = +$("alt").value, v = +$("spd").value;
+    const colors = ["#2fd17a", "#f4c542", "#ff8a3d", "#c77dff", "#5aa9ff"];
+    const r0 = RE + alt;
+    shot = { x: 0, y: r0, vx: v, vy: 0, t: 0, ang: 0, lastA: Math.PI / 2, rmin: r0, rmax: r0, done: false, v };
+    trails.push({ pts: [[0, r0]], color: colors[trails.length % colors.length] });
+    if (trails.length > 6) trails.shift();
+    $("result").textContent = tr("flying", { t: "0:00" });
+  }
+
+  function acc(x, y) { const r = Math.hypot(x, y), k = -GM / (r * r * r); return [k * x, k * y]; }
+
+  function tick() {
+    if (shot && !shot.done) {
+      const dt = 1, n = +$("warp").value * 5;
+      for (let i = 0; i < n && !shot.done; i++) {
+        let [ax, ay] = acc(shot.x, shot.y);
+        shot.vx += ax * dt / 2; shot.vy += ay * dt / 2;
+        shot.x += shot.vx * dt; shot.y += shot.vy * dt;
+        [ax, ay] = acc(shot.x, shot.y);
+        shot.vx += ax * dt / 2; shot.vy += ay * dt / 2;
+        shot.t += dt;
+        const r = Math.hypot(shot.x, shot.y);
+        shot.rmin = Math.min(shot.rmin, r); shot.rmax = Math.max(shot.rmax, r);
+        const a = Math.atan2(shot.y, shot.x);
+        let da = a - shot.lastA; if (da > Math.PI) da -= 2 * Math.PI; if (da < -Math.PI) da += 2 * Math.PI;
+        shot.ang += Math.abs(da); shot.lastA = a;
+        if (shot.t % 20 === 0) trails[trails.length - 1].pts.push([shot.x, shot.y]);
+        if (r < RE) {
+          shot.done = true;
+          $("result").textContent = tr("crash", { t: (shot.t / 60).toFixed(0), d: Math.round(shot.ang * RE).toLocaleString() });
+        } else if (shot.ang >= 2 * Math.PI) {
+          shot.done = true;
+          $("result").textContent = tr("orbit", { p: (shot.t / 60).toFixed(0), lo: Math.round(shot.rmin - RE).toLocaleString(), hi: Math.round(shot.rmax - RE).toLocaleString() });
+        } else if (r > VIEW * 1.6 && (shot.vx ** 2 + shot.vy ** 2) / 2 - GM / r >= 0) {
+          shot.done = true;
+          $("result").textContent = tr("escape", { v: shot.v.toFixed(2) });
+        }
+      }
+      if (!shot.done) { const m = Math.floor(shot.t / 60); $("result").textContent = tr("flying", { t: Math.floor(m / 60) + ":" + String(m % 60).padStart(2, "0") }); }
+      trails[trails.length - 1].pts.push([shot.x, shot.y]);
+    }
+    drawScene();
+    requestAnimationFrame(tick);
+  }
+
+  function updateFacts() {
+    const alt = +$("alt").value, r = RE + alt, vc = vcirc(r);
+    $("altV").textContent = alt; $("spdV").textContent = (+$("spd").value).toFixed(2);
+    $("facts").innerHTML = tr("facts", { a: alt, vc: vc.toFixed(2), kmh: Math.round(vc * 3600).toLocaleString(), p: (2 * Math.PI * Math.sqrt(r ** 3 / GM) / 60).toFixed(0), ve: (vc * Math.SQRT2).toFixed(2) });
+  }
+
+  function scaleTable() {
+    const k = 24 / (2 * RE); // cm per km
+    const rows = [
+      [tr("earth"), tr("size")],
+      [tr("space"), tr("c1", { x: (100 * k).toFixed(2) })],
+      [tr("iss"), tr("c1", { x: (420 * k).toFixed(1) })],
+      [tr("geo"), tr("c1", { x: Math.round(35786 * k) })],
+      [tr("moon"), tr("c2", { x: (384400 * k / 100).toFixed(1) })],
+    ];
+    $("scale").innerHTML = rows.map(([a, b]) => `<tr><td>${a}</td><td>${b}</td></tr>`).join("");
+  }
+
+  function applyLang() {
+    document.documentElement.lang = lang;
+    document.querySelectorAll("[data-i18n]").forEach((el) => (el.textContent = tr(el.dataset.i18n)));
+    $("langBtn").textContent = lang === "en" ? "ES" : "EN";
+    if (!shot) $("result").textContent = tr("ready");
+    updateFacts(); scaleTable();
+  }
+
+  $("alt").addEventListener("input", updateFacts);
+  $("spd").addEventListener("input", updateFacts);
+  $("fire").addEventListener("click", fire);
+  $("clear").addEventListener("click", () => { trails = []; shot = null; $("result").textContent = tr("ready"); });
+  document.querySelectorAll(".presets button").forEach((b) => b.addEventListener("click", () => {
+    const r = RE + +$("alt").value, v = b.dataset.v;
+    $("spd").value = v === "circ" ? vcirc(r).toFixed(2) : v === "esc" ? (vcirc(r) * Math.SQRT2 + 0.15).toFixed(2) : v;
+    updateFacts(); fire();
+  }));
+  $("langBtn").addEventListener("click", () => { lang = lang === "en" ? "es" : "en"; try { localStorage.setItem("dm1.lang", lang); } catch (e) {} applyLang(); });
+  applyLang();
+  requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>

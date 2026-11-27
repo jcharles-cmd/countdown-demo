@@ -1,0 +1,288 @@
+# DM-1 flight software for the Countdown Demo FlatSat.
+# Runs unchanged in the Wokwi simulator (SIL) and on a Raspberry Pi Pico 2 W (HIL).
+#
+# Every second the spacecraft:
+#   1. reads its sensors,
+#   2. judges its own health against limits (health.py),
+#   3. sends a telemetry packet to mission control over MQTT,
+#   4. listens for commands: PING, SAFE, NOMINAL, LED_TEST.
+
+import time
+import json
+import gc
+import os
+
+import network
+from machine import Pin
+
+import config
+import health
+import sensors
+from mqtt_simple import MQTTClient
+
+FSW_VERSION = "DM1-FSW 1.0"
+LOOP_MS = 100  # inner loop: LEDs and command polling at 10 Hz
+
+
+def rand_hex(n):
+    try:
+        return "".join("%02X" % b for b in os.urandom(n))
+    except Exception:
+        return "%0*X" % (2 * n, time.ticks_us() & ((1 << (8 * n)) - 1))
+
+
+def clean_callsign(raw):
+    ok = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-"
+    cs = "".join(c for c in str(raw).upper() if c in ok)[:12]
+    if not cs or cs == "CHANGE-ME":
+        suffix = rand_hex(2)
+        print("!! Set CALLSIGN in config.py. Flying as UNNAMED-" + suffix + " for now.")
+        cs = "UNNAMED-" + suffix
+    return cs
+
+
+class Spacecraft:
+    def __init__(self):
+        self.callsign = clean_callsign(config.CALLSIGN)
+        root = "%s/%s/%s" % (config.TOPIC_ROOT, config.MISSION, self.callsign)
+        self.t_tlm = root + "/tlm"
+        self.t_cmd = root + "/cmd"
+        self.t_evt = root + "/evt"
+
+        self.mode = "NOMINAL"
+        self.seq = 0
+        self.boot_ms = time.ticks_ms()
+        self.red_power_count = 0
+        self.led_test_until = 0
+
+        self.green = Pin(config.PIN_LED_GREEN, Pin.OUT)
+        self.red = Pin(config.PIN_LED_RED, Pin.OUT)
+        self.imu = sensors.IMU(config.PIN_SDA, config.PIN_SCL)
+        self.thermal = sensors.Thermal(config.PIN_DHT)
+        self.sun = sensors.SunSensor(config.PIN_SUN)
+        self.battery = sensors.Battery(config.PIN_BAT, config.BAT_SCALE)
+
+        self.wlan = network.WLAN(network.STA_IF)
+        self.mqtt = None
+        self.next_link_try = 0
+        self.last_tlm = {"h_all": health.GREEN}
+
+    # ---------------------------------------------------------------- time
+    def met(self):
+        """Mission elapsed time in seconds since power-on."""
+        return time.ticks_diff(time.ticks_ms(), self.boot_ms) / 1000
+
+    @staticmethod
+    def met_str(s):
+        s = int(s)
+        return "T+%02d:%02d:%02d" % (s // 3600, (s // 60) % 60, s % 60)
+
+    # ---------------------------------------------------------------- comms
+    def connect_wifi(self):
+        self.wlan.active(True)
+        if self.wlan.isconnected():
+            return True
+        try:
+            seen = [n[0].decode() for n in self.wlan.scan()]
+        except Exception:
+            seen = []
+        nets = [n for n in config.WIFI_NETWORKS if not seen or n[0] in seen]
+        for ssid, pw in nets:
+            print("COMMS: joining Wi-Fi", ssid)
+            self.wlan.connect(ssid, pw)
+            for _ in range(100):
+                if self.wlan.isconnected():
+                    print("COMMS: Wi-Fi up", self.wlan.ifconfig()[0])
+                    return True
+                time.sleep_ms(100)
+        print("COMMS: no Wi-Fi. Telemetry continues on this serial screen only.")
+        return False
+
+    def connect_mqtt(self):
+        cid = "%s-%s" % (self.callsign, rand_hex(3))
+        c = MQTTClient(cid, config.BROKER, port=config.PORT, keepalive=30)
+        c.set_last_will(self.t_evt, json.dumps({"sc": self.callsign, "evt": "LOS"}))
+        c.set_callback(self.on_command)
+        c.connect(timeout=10)
+        c.subscribe(self.t_cmd)
+        self.mqtt = c
+        self.event("AOS", fsw=FSW_VERSION)
+        print("COMMS: AOS - connected to ground at", config.BROKER)
+
+    def link(self):
+        """Bring the link up if it is down. Retries every 10 seconds."""
+        if self.mqtt:
+            return
+        now = time.ticks_ms()
+        if time.ticks_diff(now, self.next_link_try) < 0:
+            return
+        self.next_link_try = time.ticks_add(now, 10000)
+        try:
+            if self.connect_wifi():
+                self.connect_mqtt()
+        except Exception as e:
+            print("COMMS: ground link failed:", e)
+            self.mqtt = None
+
+    def drop_link(self, why):
+        print("COMMS: LOS -", why)
+        self.mqtt = None
+
+    def send(self, topic, payload):
+        if not self.mqtt:
+            return
+        try:
+            self.mqtt.publish(topic, json.dumps(payload))
+        except Exception as e:
+            self.drop_link(e)
+
+    def event(self, name, **extra):
+        msg = {"sc": self.callsign, "evt": name, "met": round(self.met(), 1), "mode": self.mode}
+        msg.update(extra)
+        self.send(self.t_evt, msg)
+
+    def poll_commands(self):
+        if not self.mqtt:
+            return
+        try:
+            self.mqtt.check_msg()
+        except Exception as e:
+            self.drop_link(e)
+
+    # ---------------------------------------------------------------- commands
+    def on_command(self, topic, msg):
+        cmd = msg.decode().strip().upper() if isinstance(msg, bytes) else str(msg).upper()
+        print("CMD  : received", cmd)
+        if cmd == "PING":
+            self.event("ACK", cmd=cmd)
+        elif cmd == "SAFE":
+            self.mode = "SAFE"
+            self.event("ACK", cmd=cmd)
+        elif cmd == "NOMINAL":
+            self.mode = "NOMINAL"
+            self.red_power_count = 0
+            self.event("ACK", cmd=cmd)
+        elif cmd == "LED_TEST":
+            self.led_test_until = time.ticks_add(time.ticks_ms(), 3000)
+            self.event("ACK", cmd=cmd)
+        else:
+            self.event("NAK", cmd=cmd, why="unknown command")
+
+    # ---------------------------------------------------------------- telemetry
+    def collect(self):
+        self.seq += 1
+        t = {"sc": self.callsign, "seq": self.seq, "met": round(self.met(), 1), "mode": self.mode}
+
+        t["bat_v"] = self.battery.read()
+
+        th = self.thermal.read()
+        t["air_c"] = th[0] if th else None
+        t["rh"] = th[1] if th else None
+
+        imu = self.imu.read()
+        if imu:
+            ax, ay, az, gx, gy, gz, imu_c = imu
+            t["ax"], t["ay"], t["az"] = round(ax, 2), round(ay, 2), round(az, 2)
+            t["rate"] = round((gx * gx + gy * gy + gz * gz) ** 0.5, 1)
+            t["imu_c"] = round(imu_c, 1)
+        else:
+            t["rate"] = None
+
+        t["sun"] = self.sun.read()
+        t["lit"] = 1 if t["sun"] >= 40 else 0
+        t["cpu_c"] = sensors.cpu_temp()
+
+        try:
+            t["rssi"] = self.wlan.status("rssi") if self.wlan.isconnected() else None
+        except Exception:
+            t["rssi"] = None
+        t["mem"] = gc.mem_free()
+
+        health.evaluate(t)
+        # COMMS: no ground link is RED; link up without a signal reading is GREEN.
+        if not self.mqtt:
+            t["h_com"] = health.RED
+        elif t["rssi"] is None:
+            t["h_com"] = health.GREEN
+        t["h_all"] = health.worst(t["h_pwr"], t["h_thm"], t["h_adcs"], t["h_com"])
+        return t
+
+    def protect(self, t):
+        """Auto-safe: if POWER stays RED, the spacecraft puts itself in SAFE mode."""
+        if t["h_pwr"] == health.RED:
+            self.red_power_count += 1
+        else:
+            self.red_power_count = 0
+        if self.mode == "NOMINAL" and self.red_power_count >= config.AUTO_SAFE_AFTER:
+            self.mode = "SAFE"
+            t["mode"] = "SAFE"
+            print("FDIR : POWER red for %d packets -> SAFE mode" % self.red_power_count)
+            self.event("AUTO_SAFE", why="POWER red", bat_v=t["bat_v"])
+
+    @staticmethod
+    def fmt(v, unit, nd=1):
+        return "--" if v is None else ("%." + str(nd) + "f%s") % (v, unit)
+
+    def show(self, t):
+        n = health.NAMES
+        print("%s %s #%d %s | PWR %s %s | THM %s %s | ADCS %s %s | SUN %d%% %s | COM %s | ALL %s" % (
+            self.met_str(t["met"]), self.callsign, t["seq"], t["mode"],
+            self.fmt(t["bat_v"], "V", 2), n[t["h_pwr"]],
+            self.fmt(t["air_c"], "C"), n[t["h_thm"]],
+            self.fmt(t["rate"], "dps"), n[t["h_adcs"]],
+            t["sun"], "LIT" if t["lit"] else "ECLIPSE",
+            n[t["h_com"]], n[t["h_all"]]))
+
+    # ---------------------------------------------------------------- lights
+    def lights(self, tick):
+        if time.ticks_diff(self.led_test_until, time.ticks_ms()) > 0:
+            on = tick % 2
+            self.green.value(on)
+            self.red.value(1 - on)
+            return
+        h = self.last_tlm["h_all"]
+        blink = (tick // 5) % 2  # 1 Hz blink
+        if self.mode == "SAFE":
+            self.green.value(0)
+            self.red.value(1 if tick % 20 < 2 else 0)  # short red flash every 2 s
+        elif h == health.GREEN:
+            self.green.value(1)
+            self.red.value(0)
+        elif h == health.RED:
+            self.green.value(0)
+            self.red.value(1)
+        else:  # YELLOW or NO DATA
+            self.green.value(blink)
+            self.red.value(0)
+
+    # ---------------------------------------------------------------- main loop
+    def step(self):
+        t = self.collect()
+        self.protect(t)
+        self.last_tlm = t
+        self.show(t)
+        self.send(self.t_tlm, t)
+
+    def run(self, max_steps=None):
+        print("=" * 60)
+        print(FSW_VERSION, "| spacecraft", self.callsign, "| mission", config.MISSION)
+        print("Telemetry topic:", self.t_tlm)
+        print("=" * 60)
+        steps = 0
+        tick = 0
+        next_tlm = time.ticks_ms()
+        while max_steps is None or steps < max_steps:
+            self.link()
+            if time.ticks_diff(time.ticks_ms(), next_tlm) >= 0:
+                period = config.PERIOD_SAFE if self.mode == "SAFE" else config.PERIOD_NOMINAL
+                next_tlm = time.ticks_add(time.ticks_ms(), int(period * 1000))
+                self.step()
+                steps += 1
+            self.poll_commands()
+            self.lights(tick)
+            tick += 1
+            time.sleep_ms(LOOP_MS)
+
+
+if __name__ == "__main__":
+    Spacecraft().run()

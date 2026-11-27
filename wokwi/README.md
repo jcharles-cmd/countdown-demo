@@ -1,0 +1,31 @@
+# Publishing the DM-1 Wokwi project (once, about 10 minutes)
+
+Students open your shared link and press Play. They do not need a Wokwi account.
+
+1. Sign in at [wokwi.com](https://wokwi.com) (free account).
+2. Open the MicroPython template for the Pico 2 W: <https://wokwi.com/projects/new/micropython-pi-pico-2w>.
+3. Open its `diagram.json` tab and copy the value of `"env"` from the `board-pi-pico-2w` part.
+4. Replace the template's `diagram.json` with `wokwi/diagram.json` from this repo, then paste the `env`
+   value over `PASTE-FROM-TEMPLATE`.
+5. Replace `main.py` with `flight/main.py`. Add four new files with the same names and contents:
+   `config.py`, `health.py`, `sensors.py`, `mqtt_simple.py` (use the tab menu → New file).
+6. Press Play. The serial monitor should show `COMMS: AOS - connected to ground` and one telemetry line per second.
+   Open Mission Control: an `UNNAMED-xxxx` spacecraft appears.
+7. Save the project, name it **DM-1 FlatSat (simulator)**, and copy the share link into the student guide.
+
+## Fault injection in the simulator
+
+Click a part while the simulation runs to change it:
+
+| Click | Change | What mission control sees |
+| --- | --- | --- |
+| Battery knob | Turn it down | POWER yellow, then red; SAFE mode after 5 seconds |
+| DHT22 | Temperature to 60 °C | THERMAL red |
+| MPU6050 | Rotation X to 45 °/s | ADCS red (tumbling) |
+| Light sensor | Lux to 1 | SUN shows ECLIPSE (a state, not a fault) |
+
+## If it does not connect
+
+- The simulator's Wi-Fi (`Wokwi-GUEST`) is shared and sometimes slow. Stop and press Play again.
+- If MQTT still fails, the spacecraft keeps flying and prints telemetry in the serial monitor. Run the lesson
+  from the serial screen and use Mission Control with `?demo=1` on the projector.
