@@ -18,7 +18,8 @@ WIFI_NETWORKS = [
 ]
 
 # MQTT broker (the "ground network").
-# Your private broker login lives in broker_login.py (copy broker_login_example.py and fill it in).
+# Your private broker (EMQX Cloud Serverless or HiveMQ Cloud; both use TLS on port 8883)
+# login lives in broker_login.py (copy broker_login_example.py and fill it in).
 # That file never goes into the GitHub repo. With it, the link is encrypted (TLS) and needs a password.
 # Without it, the spacecraft falls back to HiveMQ's shared public test broker, which anyone can read:
 # fine for a quick bench test, not for a session with students.

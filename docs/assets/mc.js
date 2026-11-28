@@ -20,10 +20,10 @@
       events: "EVENT LOG", export: "Export log (CSV)", pollTitle: "GO / NO-GO poll", close: "Close",
       foot: "Telemetry comes from each spacecraft's own health checks. Add ?demo=1 to the address for a practice run with two simulated spacecraft.",
       link: "Ground link", linkTitle: "Ground link: your private broker",
-      linkHelp: "Enter your HiveMQ Cloud cluster URL and the ground login. They stay in this browser only.",
-      host: "Cluster URL", user: "Username", pass: "Password", remember: "Remember on this computer",
+      linkHelp: "Enter your broker address (EMQX or HiveMQ Cloud) and the ground login. They stay in this browser only.",
+      host: "Broker address", user: "Username", pass: "Password", remember: "Remember on this computer",
       connectBtn: "Connect", publicBtn: "Use public test broker", cancel: "Cancel",
-      kindPrivate: "PRIVATE", kindPublic: "PUBLIC TEST", needHost: "Enter the cluster URL, username and password.",
+      kindPrivate: "PRIVATE", kindPublic: "PUBLIC TEST", needHost: "Enter the broker address, username and password.",
       waiting: "Waiting for spacecraft on mission <code>{m}</code>…<br>Set <code>CALLSIGN</code> and <code>MISSION = \"{m}\"</code> in <code>config.py</code>, then press Play in Wokwi or power the FlatSat.",
       netOk: "GROUND NET: UP", netWait: "GROUND NET: CONNECTING", netDown: "GROUND NET: DOWN", netDemo: "GROUND NET: DEMO",
       POWER: "POWER", THERMAL: "THERMAL", ADCS: "ADCS", SUN: "SUN", COMMS: "COMMS",
@@ -48,10 +48,10 @@
       events: "BITÁCORA DE EVENTOS", export: "Exportar bitácora (CSV)", pollTitle: "Sondeo GO / NO-GO", close: "Cerrar",
       foot: "La telemetría viene de las revisiones de salud de cada nave. Agrega ?demo=1 a la dirección para practicar con dos naves simuladas.",
       link: "Enlace terrestre", linkTitle: "Enlace terrestre: tu bróker privado",
-      linkHelp: "Escribe la URL de tu clúster de HiveMQ Cloud y el usuario de tierra. Se guardan solo en este navegador.",
-      host: "URL del clúster", user: "Usuario", pass: "Contraseña", remember: "Recordar en esta computadora",
+      linkHelp: "Escribe la dirección de tu bróker (EMQX o HiveMQ Cloud) y el usuario de tierra. Se guardan solo en este navegador.",
+      host: "Dirección del bróker", user: "Usuario", pass: "Contraseña", remember: "Recordar en esta computadora",
       connectBtn: "Conectar", publicBtn: "Usar bróker público de prueba", cancel: "Cancelar",
-      kindPrivate: "PRIVADO", kindPublic: "PRUEBA PÚBLICA", needHost: "Escribe la URL del clúster, el usuario y la contraseña.",
+      kindPrivate: "PRIVADO", kindPublic: "PRUEBA PÚBLICA", needHost: "Escribe la dirección del bróker, el usuario y la contraseña.",
       waiting: "Esperando naves en la misión <code>{m}</code>…<br>Pon <code>CALLSIGN</code> y <code>MISSION = \"{m}\"</code> en <code>config.py</code>, luego presiona Play en Wokwi o enciende el FlatSat.",
       netOk: "RED TERRESTRE: ACTIVA", netWait: "RED TERRESTRE: CONECTANDO", netDown: "RED TERRESTRE: CAÍDA", netDemo: "RED TERRESTRE: DEMO",
       POWER: "ENERGÍA", THERMAL: "TÉRMICO", ADCS: "ADCS", SUN: "SOL", COMMS: "COMUNIC.",
@@ -88,7 +88,9 @@
     h = h.trim();
     if (/^wss?:\/\//i.test(h)) return { host: h, url: h }; // full WebSocket address (local test brokers)
     h = h.replace(/^(wss?|https?|mqtts?|tls|tcp):\/\//i, "").replace(/\/.*$/, "").replace(/:\d+$/, "");
-    return { host: h, url: `wss://${h}:8884/mqtt` };
+    // Secure WebSocket port: HiveMQ Cloud uses 8884, EMQX Cloud Serverless (and most others) 8084.
+    const port = /\.hivemq\.cloud$/i.test(h) ? 8884 : 8084;
+    return { host: h, url: `wss://${h}:${port}/mqtt` };
   }
   function loadLink() {
     if (Q.get("broker")) return { url: Q.get("broker"), kind: Q.get("broker") === PUBLIC_BROKER ? "public" : "private" };

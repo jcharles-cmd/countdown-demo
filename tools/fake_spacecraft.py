@@ -7,11 +7,11 @@ Use it to check Mission Control and Grafana before a session.
     python tools/fake_spacecraft.py --callsign TEST-1
     python tools/fake_spacecraft.py --callsign TEST-2 --fault battery   # drains the battery after 30 s
 
-Private broker (recommended): set your cluster URL and the ground login once per terminal, then run as above.
+Private broker (recommended): set your broker address and the ground login once per terminal, then run as above.
 The password is read from the environment or typed at a prompt, never from the command line.
 
-    macOS/Linux:   export DM1_BROKER=abc123.s1.eu.hivemq.cloud   DM1_USER=dm1-ground
-    Windows (PS):  $env:DM1_BROKER="abc123.s1.eu.hivemq.cloud"; $env:DM1_USER="dm1-ground"
+    macOS/Linux:   export DM1_BROKER=abc123.ala.us-east-1.emqxsl.com   DM1_USER=dm1-ground
+    Windows (PS):  $env:DM1_BROKER="abc123.ala.us-east-1.emqxsl.com"; $env:DM1_USER="dm1-ground"
     (optional)     DM1_PASS=...   otherwise you are asked for it
 
 Without DM1_BROKER the tool uses HiveMQ's public test broker.
@@ -53,7 +53,7 @@ def main():
     ap.add_argument("--callsign", default="TEST-1")
     ap.add_argument("--mission", default="DM1")
     ap.add_argument("--broker", default=os.environ.get("DM1_BROKER", "broker.hivemq.com"),
-                    help="cluster URL of your private broker (default: $DM1_BROKER, else the public test broker)")
+                    help="address of your private broker (default: $DM1_BROKER, else the public test broker)")
     ap.add_argument("--user", default=os.environ.get("DM1_USER"), help="broker username (default: $DM1_USER)")
     ap.add_argument("--port", type=int, default=None, help="default 8883 with a login (TLS), 1883 without")
     ap.add_argument("--no-tls", action="store_true", help="plain TCP even with a login (local test brokers only)")

@@ -19,11 +19,12 @@ spacecraft on a breadboard, and run a live health check from mission control.
 ```
  Wokwi simulator (SIL)  ─┐  MQTT over TLS              ┌─> Mission Control web page (projector; ground login)
                          ├─ (spacecraft login) ─> your ─┤
- Pico 2 W FlatSat (HIL) ─┘  telemetry up,   HiveMQ Cloud└─> Grafana Cloud console (projector; ground login)
+ Pico 2 W FlatSat (HIL) ─┘  telemetry up,   EMQX Cloud  └─> Grafana Cloud console (projector; ground login)
                             commands down   broker (free)
 ```
 
-Two broker logins, both created in your HiveMQ Cloud console (free Serverless plan):
+Two broker logins, both created in your EMQX Cloud console (free Serverless plan). HiveMQ Cloud brokers work too
+(HiveMQ stopped creating free Serverless brokers in 2026 and retires them on 2026-12-31):
 
 | Login | Used by | Where you type it |
 | --- | --- | --- |
@@ -40,15 +41,16 @@ Topics: `cdlab/v1/<MISSION>/<CALLSIGN>/tlm` (telemetry, JSON, 1 per second),
 
 1. **Publish Mission Control.** Fork or push this repo to GitHub, then Settings → Pages → Deploy from branch → `main`, folder `/docs`.
    Your page will be `https://<your-user>.github.io/countdown-demo/`. Test it with `?demo=1` on the end.
-2. **Create the private broker.** At [console.hivemq.cloud](https://console.hivemq.cloud), create a free Serverless
-   cluster. Under **Access Management**, add two credentials, `dm1-ground` and `dm1-spacecraft`, both
-   *Publish and Subscribe*. Copy the cluster URL from the **Overview** tab. Open Mission Control → **Ground link**
+2. **Create the private broker.** Sign up at [EMQX Cloud](https://www.emqx.com/en/cloud) and create a **Serverless**
+   deployment, keeping the monthly spend limit at **0** (free: 1 million session minutes and 1 GB a month, no card).
+   Under **Access Control → Authentication**, add two users, `dm1-ground` and `dm1-spacecraft`. Copy the
+   **Address** from the deployment's Overview page (ports 8883 for MQTT over TLS, 8084 for secure WebSocket). Open Mission Control → **Ground link**
    and sign in with `dm1-ground`.
 3. **Publish the Wokwi project.** Follow `wokwi/README.md`. Share the link with students; they do not need an account.
 4. **Set up Grafana Cloud.** Follow `ground/grafana/README.md`.
 5. **Flash the FlatSat.** Install MicroPython for the Pico 2 W
    ([micropython.org/download/RPI_PICO2_W](https://micropython.org/download/RPI_PICO2_W/)). Copy
-   `flight/broker_login_example.py` to `flight/broker_login.py` and fill in the cluster URL and the
+   `flight/broker_login_example.py` to `flight/broker_login.py` and fill in the broker address and the
    `dm1-spacecraft` password. Edit `WIFI_NETWORKS` in `config.py` to include your 2.4 GHz hotspot. Then copy the
    six files `config.py`, `health.py`, `sensors.py`, `mqtt_simple.py`, `main.py` and `broker_login.py` to the board
    with Thonny or `mpremote cp ...`. (`broker_login_example.py` does not need to go on the board.)
@@ -104,7 +106,7 @@ python -m pytest -q
 - Students need no accounts: Wokwi runs without sign-in, and they watch Mission Control on the projector
   (or the shared screen on a video call).
 - The spacecraft login sits in `broker_login.py` inside your shared Wokwi project, so anyone with that link can
-  read it. That is why it is a separate login from `dm1-ground`. Change its password in the HiveMQ console after
+  read it. That is why it is a separate login from `dm1-ground`. Change its password in the broker console after
   each session and update `broker_login.py`.
 - The ground login is typed into Mission Control and kept only in that browser (for the tab session, or on the
   computer if you tick **Remember**). It is never in the repo or the web page.

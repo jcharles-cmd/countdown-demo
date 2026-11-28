@@ -7,7 +7,7 @@ so the graphs fill from the moment the dashboard opens.
    (for example `dm1lab`).
 2. In your stack: **Connections → Add new connection → MQTT → Install**.
 3. **Add new data source** (MQTT):
-   - URI: `tls://<your-cluster-url>:8883` (the cluster URL from the HiveMQ Cloud **Overview** tab)
+   - URI: `tls://<your-broker-address>:8883` (EMQX: the **Address** on the deployment Overview page)
    - Authentication: username `dm1-ground` and its password
    - Leave **Skip TLS Verification** off
    - Save & test: it should say MQTT Connected.
