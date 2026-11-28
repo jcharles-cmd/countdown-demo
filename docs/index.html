@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>DM-1 Mission Control</title>
-  <link rel="stylesheet" href="assets/style.css">
+  <link rel="stylesheet" href="assets/style.css?v=2026-11-28c">
 </head>
 <body>
   <header class="bar">
@@ -22,6 +22,7 @@
     <a href="orbit.html" data-i18n="orbitLink">Orbit sandbox</a>
     <button id="langBtn">ES</button>
   </header>
+  <div id="linkLive" class="live warn" aria-live="polite"><span class="lv-main"></span> <span class="lv-prob"></span></div>
 
   <main>
     <section>
@@ -69,7 +70,7 @@
   <p class="foot"><span data-i18n="foot">Telemetry comes from each spacecraft's own health checks. Add ?demo=1 to the address for a practice run with two simulated spacecraft.</span>
     · <a href="student-guide.html">Student guide</a> · <a href="guia-estudiante.html">Guía del estudiante</a></p>
 
-  <script src="https://unpkg.com/mqtt@5/dist/mqtt.min.js"></script>
-  <script src="assets/mc.js"></script>
+  <script src="assets/vendor/mqtt-5.16.1.min.js"></script>
+  <script src="assets/mc.js?v=2026-11-28c"></script>
 </body>
 </html>

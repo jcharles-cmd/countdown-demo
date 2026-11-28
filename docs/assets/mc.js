@@ -23,7 +23,7 @@
       linkHelp: "Enter your broker address (EMQX or HiveMQ Cloud) and the ground login. They stay in this browser only.",
       host: "Broker address", user: "Username", pass: "Password", remember: "Remember on this computer",
       connectBtn: "Connect", publicBtn: "Use public test broker", cancel: "Cancel",
-      kindPrivate: "PRIVATE", kindPublic: "PUBLIC TEST", linkUp: "Ground link up: {h}", linkAuth: "Broker refused the login for {u}. Check the username and password (both are case-sensitive), then press Ground link.", linkReach: "Can't reach the broker at {h}. Check the address and that the deployment says Running.", linkErr: "Ground link error: {m}", needHost: "Enter the broker address, username and password.",
+      kindPrivate: "PRIVATE", kindPublic: "PUBLIC TEST", linkUp: "Ground link up: {h}", linkAuth: "Broker refused the login for {u}. Check the username and password (both are case-sensitive), then press Ground link.", linkReach: "Can't reach the broker at {h}. Check the address and that the deployment says Running.", linkErr: "Ground link error: {m}", loaded: "Mission Control loaded (build {b}).", noLib: "Could not load the MQTT library, so the ground link cannot start. Check the internet connection or any content blocker, then reload the page.", trying: "Connecting to {h} (attempt {n})…", lost: "Ground link lost. Retrying…", devOff: "This device went offline.", devOn: "This device is back online.", liveUp: "Linked to {h} for {s}", liveTry: "Trying {h} · attempt {n} · {s} since last try", liveNone: "No broker set. Press Ground link.", liveLast: "Last problem: {m}", liveDemo: "Demo mode: two simulated spacecraft", needHost: "Enter the broker address, username and password.",
       waiting: "Waiting for spacecraft on mission <code>{m}</code>…<br>Set <code>CALLSIGN</code> and <code>MISSION = \"{m}\"</code> in <code>config.py</code>, then press Play in Wokwi or power the FlatSat.",
       netOk: "GROUND NET: UP", netWait: "GROUND NET: CONNECTING", netDown: "GROUND NET: DOWN", netDemo: "GROUND NET: DEMO",
       POWER: "POWER", THERMAL: "THERMAL", ADCS: "ADCS", SUN: "SUN", COMMS: "COMMS",
@@ -51,7 +51,7 @@
       linkHelp: "Escribe la dirección de tu bróker (EMQX o HiveMQ Cloud) y el usuario de tierra. Se guardan solo en este navegador.",
       host: "Dirección del bróker", user: "Usuario", pass: "Contraseña", remember: "Recordar en esta computadora",
       connectBtn: "Conectar", publicBtn: "Usar bróker público de prueba", cancel: "Cancelar",
-      kindPrivate: "PRIVADO", kindPublic: "PRUEBA PÚBLICA", linkUp: "Enlace terrestre activo: {h}", linkAuth: "El bróker rechazó el acceso de {u}. Revisa el usuario y la contraseña (distinguen mayúsculas), luego pulsa Enlace terrestre.", linkReach: "No se puede llegar al bróker en {h}. Revisa la dirección y que el despliegue diga Running.", linkErr: "Error del enlace terrestre: {m}", needHost: "Escribe la dirección del bróker, el usuario y la contraseña.",
+      kindPrivate: "PRIVADO", kindPublic: "PRUEBA PÚBLICA", linkUp: "Enlace terrestre activo: {h}", linkAuth: "El bróker rechazó el acceso de {u}. Revisa el usuario y la contraseña (distinguen mayúsculas), luego pulsa Enlace terrestre.", linkReach: "No se puede llegar al bróker en {h}. Revisa la dirección y que el despliegue diga Running.", linkErr: "Error del enlace terrestre: {m}", loaded: "Mission Control cargado (versión {b}).", noLib: "No se pudo cargar la librería MQTT, así que el enlace terrestre no puede iniciar. Revisa la conexión a internet o cualquier bloqueador de contenido y recarga la página.", trying: "Conectando a {h} (intento {n})…", lost: "Se perdió el enlace terrestre. Reintentando…", devOff: "Este dispositivo se desconectó.", devOn: "Este dispositivo volvió a estar en línea.", liveUp: "Enlazado a {h} desde hace {s}", liveTry: "Intentando {h} · intento {n} · {s} desde el último intento", liveNone: "Sin bróker. Pulsa Enlace terrestre.", liveLast: "Último problema: {m}", liveDemo: "Modo demo: dos naves simuladas", needHost: "Escribe la dirección del bróker, el usuario y la contraseña.",
       waiting: "Esperando naves en la misión <code>{m}</code>…<br>Pon <code>CALLSIGN</code> y <code>MISSION = \"{m}\"</code> en <code>config.py</code>, luego presiona Play en Wokwi o enciende el FlatSat.",
       netOk: "RED TERRESTRE: ACTIVA", netWait: "RED TERRESTRE: CONECTANDO", netDown: "RED TERRESTRE: CAÍDA", netDemo: "RED TERRESTRE: DEMO",
       POWER: "ENERGÍA", THERMAL: "TÉRMICO", ADCS: "ADCS", SUN: "SOL", COMMS: "COMUNIC.",
@@ -72,6 +72,7 @@
     },
   };
   let lang = (Q.get("lang") || localGet("dm1.lang") || "en") === "es" ? "es" : "en";
+  const BUILD = "2026-11-28c";
   const t = (k, vars) => {
     let s = T[lang][k] ?? T.en[k] ?? k;
     if (vars) for (const [a, b] of Object.entries(vars)) s = s.split("{" + a + "}").join(b);
@@ -130,15 +131,29 @@
   const validCs = (s) => /^[A-Z0-9-]{1,16}$/.test(s);
 
   // ------------------------------------------------------------------ events
-  function log(msg, cls) {
+  // key: entries with the same key in a row are merged into one line with a repeat count, so retries stay readable.
+  let lastKey = null;
+  function log(msg, cls, key) {
     const now = new Date();
+    const ul = $("log");
+    if (key && key === lastKey && ul.firstChild && events.length) {
+      const e = events[0]; e.n = (e.n || 1) + 1; e.utc = now.toISOString(); e.msg = msg;
+      const li = ul.firstChild;
+      li.querySelector(".t").textContent = utcStr(now) + "Z";
+      li.querySelector(".m").textContent = msg;
+      li.querySelector(".n").textContent = " ×" + e.n;
+      li.classList.remove("flash"); void li.offsetWidth; li.classList.add("flash");
+      return;
+    }
+    lastKey = key || null;
     events.unshift({ utc: now.toISOString(), met: metStart ? metStr((now - metStart) / 1000) : "", msg, cls: cls || "" });
     if (events.length > 400) events.pop();
     const li = document.createElement("li");
-    li.innerHTML = `<span class="t">${utcStr(now)}Z</span> <span class="${cls || ""}"></span>`;
-    li.lastChild.textContent = msg;
-    $("log").prepend(li);
-    while ($("log").children.length > 200) $("log").lastChild.remove();
+    li.className = "flash";
+    li.innerHTML = `<span class="t">${utcStr(now)}Z</span> <span class="m ${cls || ""}"></span><span class="n"></span>`;
+    li.querySelector(".m").textContent = msg;
+    ul.prepend(li);
+    while (ul.children.length > 200) ul.lastChild.remove();
   }
 
   // ------------------------------------------------------------------ telemetry in
@@ -298,10 +313,30 @@
     if (client && client.connected) client.publish(`${ROOT}/${mission}/${cs}/cmd`, c);
   }
 
+  // ------------------------------------------------------------------ live link status (updates every second)
+  const live = { host: "", attempts: 0, lastTry: null, upSince: null, problem: "" };
+  const ago = (ms) => { const s = Math.max(0, Math.round(ms / 1000)); return s < 60 ? s + " s" : Math.floor(s / 60) + " min " + (s % 60) + " s"; };
+  function renderLive() {
+    const el = $("linkLive"); if (!el) return;
+    let main;
+    if (DEMO) main = t("liveDemo");
+    else if (!window.mqtt) main = "";
+    else if (!link && !live.host) main = t("liveNone");
+    else if (live.upSince) main = t("liveUp", { h: live.host, s: ago(Date.now() - live.upSince) });
+    else if (live.lastTry) main = t("liveTry", { h: live.host, n: live.attempts, s: ago(Date.now() - live.lastTry) });
+    else main = "";
+    el.querySelector(".lv-main").textContent = main;
+    el.querySelector(".lv-prob").textContent = live.problem && !live.upSince ? t("liveLast", { m: live.problem }) : "";
+    el.className = "live " + (live.upSince || DEMO ? "ok" : live.problem ? "bad" : "warn");
+  }
+  setInterval(renderLive, 1000);
+  window.addEventListener("offline", () => log(t("devOff"), "warn", "dev"));
+  window.addEventListener("online", () => log(t("devOn"), "ok", "dev"));
+
   // ------------------------------------------------------------------ MQTT
   function connect() {
     if (DEMO) { setNet("netDemo", "info"); startDemo(); return; }
-    if (!window.mqtt) { setNet("netDown", "bad"); return; }
+    if (!window.mqtt) { setNet("netDown", "bad"); live.problem = t("noLib"); log(t("noLib"), "bad", "nolib"); return; }
     if (!link) link = loadLink();
     if (!link) { setNet("netDown", "bad"); openLink(); return; }
     if (client) { try { client.end(true); } catch (e) { /* ignore */ } client = null; subscribed = null; }
@@ -309,21 +344,29 @@
     const opts = { clientId: "dm1-mc-" + Math.random().toString(16).slice(2, 10), clean: true, reconnectPeriod: 3000, connectTimeout: 10000 };
     if (link.username) { opts.username = link.username; opts.password = link.password || ""; }
     let host = link.url; try { host = new URL(link.url).hostname; } catch (e) { /* keep url */ }
-    let lastNote = "", up = false;
-    const note = (k, v, cls) => { const m = t(k, v); if (m !== lastNote) { lastNote = m; log(m, cls); } };
+    let up = false, errored = false;
+    Object.assign(live, { host, attempts: 1, lastTry: Date.now(), upSince: null, problem: "" });
+    const problem = (k, v, key) => { const m = t(k, v); live.problem = m; errored = true; log(m, "bad", key); };
+    log(t("trying", { h: host, n: 1 }), "info", "try");
     const c = client = window.mqtt.connect(link.url, opts);
-    c.on("connect", () => { up = true; setNet("netOk", "ok"); note("linkUp", { h: host }, "ok"); subscribe(); });
-    c.on("reconnect", () => setNet("netWait", "warn"));
-    c.on("offline", () => setNet("netDown", "bad"));
-    c.on("close", () => { if (!up && client === c && !lastNote) note("linkReach", { h: host }, "bad"); });
+    c.on("connect", () => { up = true; live.upSince = Date.now(); live.problem = ""; setNet("netOk", "ok"); log(t("linkUp", { h: host }), "ok", "up"); subscribe(); });
+    c.on("reconnect", () => {
+      if (client !== c) return;
+      live.attempts++; live.lastTry = Date.now(); errored = false;
+      setNet("netWait", "warn"); // retries show in the live strip; repeated problems merge into one log line (×N)
+    });
+    c.on("offline", () => { if (client !== c) return; live.upSince = null; setNet("netDown", "bad"); if (up) { up = false; log(t("lost"), "warn", "lost"); } });
+    c.on("close", () => { if (client === c && !up && !errored) problem("linkReach", { h: host }, "reach"); });
     c.on("error", (e) => {
+      if (client !== c) return;
       setNet("netDown", "bad");
       const m = String((e && (e.message || e.code)) || e);
       if (/not authori|bad user|bad username|code 4|code 5|\b13[45]\b/i.test(m)) {
-        note("linkAuth", { u: opts.username || "" }, "bad");
+        problem("linkAuth", { u: opts.username || "" }, "auth");
+        live.lastTry = null;
         try { c.end(true); } catch (x) { /* ignore */ }
-      } else if (/ENOTFOUND|getaddrinfo|failed|websocket/i.test(m)) note("linkReach", { h: host }, "bad");
-      else note("linkErr", { m }, "bad");
+      } else if (/ENOTFOUND|getaddrinfo|failed|websocket|timeout/i.test(m)) problem("linkReach", { h: host }, "reach");
+      else problem("linkErr", { m }, "err:" + m);
     });
     c.on("message", (topic, buf) => {
       const parts = topic.split("/"); // cdlab/v1/<mission>/<cs>/<kind>
@@ -485,5 +528,7 @@
   setInterval(() => fleet.forEach((sc) => { sc.coIdx++; renderCallout(sc); }), 4000);
 
   applyLang();
+  log(t("loaded", { b: BUILD }), "info");
   connect();
+  renderLive();
 })();

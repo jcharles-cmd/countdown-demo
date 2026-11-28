@@ -119,4 +119,4 @@ Copyright (c) 2026 Jesus Charles. All rights reserved. This is proprietary softw
 under a written partner agreement. See [LICENSE](LICENSE).
 
 Third-party code keeps its own license: `flight/mqtt_simple.py` is umqtt.simple from micropython-lib (MIT),
-and Mission Control loads MQTT.js (MIT). See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+and Mission Control includes MQTT.js (MIT). See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

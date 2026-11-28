@@ -90,3 +90,11 @@ h2 { font-size: 13px; letter-spacing: .14em; color: var(--muted); margin: 0 0 10
 .link label input:not([type=checkbox]) { display: block; width: 100%; margin-top: 4px; font-size: 16px; padding: 8px 10px; box-sizing: border-box; }
 .link label.check { display: flex; align-items: center; gap: 8px; color: var(--text, inherit); }
 .link .msg { color: var(--red, #ff6b6b); min-height: 18px; font-size: 14px; }
+
+/* Live ground link status strip */
+.live { font-family: var(--mono); font-size: 13px; padding: 6px 16px; border-bottom: 1px solid #26335a; display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.live.ok .lv-main { color: var(--green); } .live.warn .lv-main { color: var(--yellow); } .live.bad .lv-main { color: var(--yellow); }
+.live .lv-prob { color: var(--red); }
+.log .n { color: var(--muted); }
+@keyframes flash { from { background: #2a3d75; } to { background: transparent; } }
+.log li.flash { animation: flash 1.2s ease-out; }
