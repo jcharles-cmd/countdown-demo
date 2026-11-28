@@ -113,4 +113,10 @@ python -m pytest -q
 - The Pico encrypts its link but does not check the broker's certificate (no certificate store on board).
   `fake_spacecraft.py` and Grafana do check it.
 
-Third-party code: `flight/mqtt_simple.py` is umqtt.simple from micropython-lib (MIT).
+## License
+
+Copyright (c) 2026 Jesus Charles. All rights reserved. This is proprietary software: you may use it only
+under a written partner agreement. See [LICENSE](LICENSE).
+
+Third-party code keeps its own license: `flight/mqtt_simple.py` is umqtt.simple from micropython-lib (MIT),
+and Mission Control loads MQTT.js (MIT). See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
