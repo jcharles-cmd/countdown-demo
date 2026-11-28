@@ -23,7 +23,7 @@
       linkHelp: "Enter your broker address (EMQX or HiveMQ Cloud) and the ground login. They stay in this browser only.",
       host: "Broker address", user: "Username", pass: "Password", remember: "Remember on this computer",
       connectBtn: "Connect", publicBtn: "Use public test broker", cancel: "Cancel",
-      kindPrivate: "PRIVATE", kindPublic: "PUBLIC TEST", linkUp: "Ground link up: {h}", linkAuth: "Broker refused the login for {u}. Check the username and password (both are case-sensitive), then press Ground link.", linkReach: "Can't reach the broker at {h}. Check the address and that the deployment says Running.", linkErr: "Ground link error: {m}", loaded: "Mission Control loaded (build {b}).", noLib: "Could not load the MQTT library, so the ground link cannot start. Check the internet connection or any content blocker, then reload the page.", trying: "Connecting to {h} (attempt {n})…", lost: "Ground link lost. Retrying…", devOff: "This device went offline.", devOn: "This device is back online.", liveUp: "Linked to {h} for {s}", liveTry: "Trying {h} · attempt {n} · {s} since last try", liveNone: "No broker set. Press Ground link.", liveLast: "Last problem: {m}", liveDemo: "Demo mode: two simulated spacecraft", needHost: "Enter the broker address, username and password.",
+      kindPrivate: "PRIVATE", kindPublic: "PUBLIC TEST", linkUp: "Ground link up: {h}", linkAuth: "Broker refused the login for {u}. Check the username and password (both are case-sensitive), then press Ground link.", linkReach: "Can't reach the broker at {h}. Check the address and that the deployment says Running.", linkErr: "Ground link error: {m}", loaded: "Mission Control loaded (build {b}).", already: "Already linked to {h}. Nothing to change.", switching: "Switching the ground link to {h}…", movedAway: "Ground link moved to another Mission Control tab in this browser. Press Ground link here to take it back.", noLib: "Could not load the MQTT library, so the ground link cannot start. Check the internet connection or any content blocker, then reload the page.", trying: "Connecting to {h} (attempt {n})…", lost: "Ground link lost. Retrying…", devOff: "This device went offline.", devOn: "This device is back online.", liveUp: "Linked to {h} for {s}", liveTry: "Trying {h} · attempt {n} · {s} since last try", liveNone: "No broker set. Press Ground link.", liveLast: "Last problem: {m}", liveDemo: "Demo mode: two simulated spacecraft", needHost: "Enter the broker address, username and password.",
       waiting: "Waiting for spacecraft on mission <code>{m}</code>…<br>Set <code>CALLSIGN</code> and <code>MISSION = \"{m}\"</code> in <code>config.py</code>, then press Play in Wokwi or power the FlatSat.",
       netOk: "GROUND NET: UP", netWait: "GROUND NET: CONNECTING", netDown: "GROUND NET: DOWN", netDemo: "GROUND NET: DEMO",
       POWER: "POWER", THERMAL: "THERMAL", ADCS: "ADCS", SUN: "SUN", COMMS: "COMMS",
@@ -51,7 +51,7 @@
       linkHelp: "Escribe la dirección de tu bróker (EMQX o HiveMQ Cloud) y el usuario de tierra. Se guardan solo en este navegador.",
       host: "Dirección del bróker", user: "Usuario", pass: "Contraseña", remember: "Recordar en esta computadora",
       connectBtn: "Conectar", publicBtn: "Usar bróker público de prueba", cancel: "Cancelar",
-      kindPrivate: "PRIVADO", kindPublic: "PRUEBA PÚBLICA", linkUp: "Enlace terrestre activo: {h}", linkAuth: "El bróker rechazó el acceso de {u}. Revisa el usuario y la contraseña (distinguen mayúsculas), luego pulsa Enlace terrestre.", linkReach: "No se puede llegar al bróker en {h}. Revisa la dirección y que el despliegue diga Running.", linkErr: "Error del enlace terrestre: {m}", loaded: "Mission Control cargado (versión {b}).", noLib: "No se pudo cargar la librería MQTT, así que el enlace terrestre no puede iniciar. Revisa la conexión a internet o cualquier bloqueador de contenido y recarga la página.", trying: "Conectando a {h} (intento {n})…", lost: "Se perdió el enlace terrestre. Reintentando…", devOff: "Este dispositivo se desconectó.", devOn: "Este dispositivo volvió a estar en línea.", liveUp: "Enlazado a {h} desde hace {s}", liveTry: "Intentando {h} · intento {n} · {s} desde el último intento", liveNone: "Sin bróker. Pulsa Enlace terrestre.", liveLast: "Último problema: {m}", liveDemo: "Modo demo: dos naves simuladas", needHost: "Escribe la dirección del bróker, el usuario y la contraseña.",
+      kindPrivate: "PRIVADO", kindPublic: "PRUEBA PÚBLICA", linkUp: "Enlace terrestre activo: {h}", linkAuth: "El bróker rechazó el acceso de {u}. Revisa el usuario y la contraseña (distinguen mayúsculas), luego pulsa Enlace terrestre.", linkReach: "No se puede llegar al bróker en {h}. Revisa la dirección y que el despliegue diga Running.", linkErr: "Error del enlace terrestre: {m}", loaded: "Mission Control cargado (versión {b}).", already: "Ya está enlazado a {h}. No hay nada que cambiar.", switching: "Cambiando el enlace terrestre a {h}…", movedAway: "El enlace terrestre pasó a otra pestaña de Mission Control en este navegador. Pulsa Enlace terrestre aquí para recuperarlo.", noLib: "No se pudo cargar la librería MQTT, así que el enlace terrestre no puede iniciar. Revisa la conexión a internet o cualquier bloqueador de contenido y recarga la página.", trying: "Conectando a {h} (intento {n})…", lost: "Se perdió el enlace terrestre. Reintentando…", devOff: "Este dispositivo se desconectó.", devOn: "Este dispositivo volvió a estar en línea.", liveUp: "Enlazado a {h} desde hace {s}", liveTry: "Intentando {h} · intento {n} · {s} desde el último intento", liveNone: "Sin bróker. Pulsa Enlace terrestre.", liveLast: "Último problema: {m}", liveDemo: "Modo demo: dos naves simuladas", needHost: "Escribe la dirección del bróker, el usuario y la contraseña.",
       waiting: "Esperando naves en la misión <code>{m}</code>…<br>Pon <code>CALLSIGN</code> y <code>MISSION = \"{m}\"</code> en <code>config.py</code>, luego presiona Play en Wokwi o enciende el FlatSat.",
       netOk: "RED TERRESTRE: ACTIVA", netWait: "RED TERRESTRE: CONECTANDO", netDown: "RED TERRESTRE: CAÍDA", netDemo: "RED TERRESTRE: DEMO",
       POWER: "ENERGÍA", THERMAL: "TÉRMICO", ADCS: "ADCS", SUN: "SOL", COMMS: "COMUNIC.",
@@ -72,7 +72,7 @@
     },
   };
   let lang = (Q.get("lang") || localGet("dm1.lang") || "en") === "es" ? "es" : "en";
-  const BUILD = "2026-11-28c";
+  const BUILD = "2026-11-28d";
   const t = (k, vars) => {
     let s = T[lang][k] ?? T.en[k] ?? k;
     if (vars) for (const [a, b] of Object.entries(vars)) s = s.split("{" + a + "}").join(b);
@@ -315,6 +315,30 @@
 
   // ------------------------------------------------------------------ live link status (updates every second)
   const live = { host: "", attempts: 0, lastTry: null, upSince: null, problem: "" };
+
+  // One ground link per browser: the tab that connects last keeps it; other Mission Control tabs let go.
+  const TAB_ID = Math.random().toString(16).slice(2);
+  let tabs = null;
+  try { tabs = new BroadcastChannel("dm1-mission-control"); } catch (e) { tabs = null; }
+  function dropLink() {
+    if (!client) return;
+    const c = client; client = null; subscribed = null;
+    try { c.end(true); } catch (e) { /* ignore */ }
+  }
+  if (tabs) tabs.onmessage = (ev) => {
+    if (!ev.data || ev.data.type !== "claim" || ev.data.id === TAB_ID || DEMO || !client) return;
+    dropLink();
+    Object.assign(live, { upSince: null, lastTry: null, problem: t("movedAway") });
+    setNet("netDown", "bad"); log(t("movedAway"), "warn", "moved"); renderLive();
+  };
+  const sameLink = (a, b) => !!a && !!b && a.url === b.url && (a.username || "") === (b.username || "") && (a.password || "") === (b.password || "");
+  // Connect only if the link changed or is down; otherwise keep the one that works.
+  function useLink(next) {
+    let h = next.url; try { h = new URL(next.url).hostname; } catch (e) { /* keep url */ }
+    if (client && client.connected && sameLink(link, next)) { link = next; log(t("already", { h }), "ok", "already"); return; }
+    if (client && client.connected) log(t("switching", { h }), "info");
+    link = next; connect();
+  }
   const ago = (ms) => { const s = Math.max(0, Math.round(ms / 1000)); return s < 60 ? s + " s" : Math.floor(s / 60) + " min " + (s % 60) + " s"; };
   function renderLive() {
     const el = $("linkLive"); if (!el) return;
@@ -339,7 +363,8 @@
     if (!window.mqtt) { setNet("netDown", "bad"); live.problem = t("noLib"); log(t("noLib"), "bad", "nolib"); return; }
     if (!link) link = loadLink();
     if (!link) { setNet("netDown", "bad"); openLink(); return; }
-    if (client) { try { client.end(true); } catch (e) { /* ignore */ } client = null; subscribed = null; }
+    dropLink(); // never two links from one page
+    if (tabs) try { tabs.postMessage({ type: "claim", id: TAB_ID }); } catch (e) { /* ignore */ }
     setNet("netWait", "warn");
     const opts = { clientId: "dm1-mc-" + Math.random().toString(16).slice(2, 10), clean: true, reconnectPeriod: 3000, connectTimeout: 10000 };
     if (link.username) { opts.username = link.username; opts.password = link.password || ""; }
@@ -410,16 +435,14 @@
   $("lkCancel").addEventListener("click", closeLink);
   $("lkPublic").addEventListener("click", () => {
     saveLink({ kind: "public" }, $("lkRemember").checked);
-    link = { url: PUBLIC_BROKER, kind: "public" };
-    closeLink(); connect();
+    closeLink(); useLink({ url: PUBLIC_BROKER, kind: "public" });
   });
   $("lkConnect").addEventListener("click", () => {
     const host = $("lkHost").value.trim(), username = $("lkUser").value.trim(), password = $("lkPass").value;
     if (!host || !username || !password) { $("lkMsg").textContent = t("needHost"); return; }
     const h = hostToUrl(host);
     saveLink({ kind: "private", host: h.host, username, password }, $("lkRemember").checked);
-    link = { url: h.url, username, password, kind: "private" };
-    closeLink(); connect();
+    closeLink(); useLink({ url: h.url, username, password, kind: "private" });
   });
 
   // ------------------------------------------------------------------ demo mode (no broker)
