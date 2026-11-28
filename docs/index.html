@@ -53,9 +53,9 @@
     <form class="poll link" onsubmit="return false" autocomplete="on">
       <h3 data-i18n="linkTitle">Ground link: your private broker</h3>
       <p class="who" data-i18n="linkHelp">Enter your broker address (EMQX or HiveMQ Cloud) and the ground login. They stay in this browser only.</p>
-      <label><span data-i18n="host">Broker address</span><input id="lkHost" placeholder="abc123.ala.us-east-1.emqxsl.com" autocomplete="url" spellcheck="false"></label>
-      <label><span data-i18n="user">Username</span><input id="lkUser" autocomplete="username" spellcheck="false"></label>
-      <label><span data-i18n="pass">Password</span><input id="lkPass" type="password" autocomplete="current-password"></label>
+      <label><span data-i18n="host">Broker address</span><input id="lkHost" placeholder="abc123.ala.us-east-1.emqxsl.com" autocomplete="url" autocapitalize="none" autocorrect="off" spellcheck="false" inputmode="url"></label>
+      <label><span data-i18n="user">Username</span><input id="lkUser" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false"></label>
+      <label><span data-i18n="pass">Password</span><input id="lkPass" type="password" autocomplete="current-password" autocapitalize="none" autocorrect="off"></label>
       <label class="check"><input id="lkRemember" type="checkbox"> <span data-i18n="remember">Remember on this computer</span></label>
       <div id="lkMsg" class="msg"></div>
       <div class="cmds" style="justify-content:space-between">

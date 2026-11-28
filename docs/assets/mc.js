@@ -23,7 +23,7 @@
       linkHelp: "Enter your broker address (EMQX or HiveMQ Cloud) and the ground login. They stay in this browser only.",
       host: "Broker address", user: "Username", pass: "Password", remember: "Remember on this computer",
       connectBtn: "Connect", publicBtn: "Use public test broker", cancel: "Cancel",
-      kindPrivate: "PRIVATE", kindPublic: "PUBLIC TEST", needHost: "Enter the broker address, username and password.",
+      kindPrivate: "PRIVATE", kindPublic: "PUBLIC TEST", linkUp: "Ground link up: {h}", linkAuth: "Broker refused the login for {u}. Check the username and password (both are case-sensitive), then press Ground link.", linkReach: "Can't reach the broker at {h}. Check the address and that the deployment says Running.", linkErr: "Ground link error: {m}", needHost: "Enter the broker address, username and password.",
       waiting: "Waiting for spacecraft on mission <code>{m}</code>…<br>Set <code>CALLSIGN</code> and <code>MISSION = \"{m}\"</code> in <code>config.py</code>, then press Play in Wokwi or power the FlatSat.",
       netOk: "GROUND NET: UP", netWait: "GROUND NET: CONNECTING", netDown: "GROUND NET: DOWN", netDemo: "GROUND NET: DEMO",
       POWER: "POWER", THERMAL: "THERMAL", ADCS: "ADCS", SUN: "SUN", COMMS: "COMMS",
@@ -51,7 +51,7 @@
       linkHelp: "Escribe la dirección de tu bróker (EMQX o HiveMQ Cloud) y el usuario de tierra. Se guardan solo en este navegador.",
       host: "Dirección del bróker", user: "Usuario", pass: "Contraseña", remember: "Recordar en esta computadora",
       connectBtn: "Conectar", publicBtn: "Usar bróker público de prueba", cancel: "Cancelar",
-      kindPrivate: "PRIVADO", kindPublic: "PRUEBA PÚBLICA", needHost: "Escribe la dirección del bróker, el usuario y la contraseña.",
+      kindPrivate: "PRIVADO", kindPublic: "PRUEBA PÚBLICA", linkUp: "Enlace terrestre activo: {h}", linkAuth: "El bróker rechazó el acceso de {u}. Revisa el usuario y la contraseña (distinguen mayúsculas), luego pulsa Enlace terrestre.", linkReach: "No se puede llegar al bróker en {h}. Revisa la dirección y que el despliegue diga Running.", linkErr: "Error del enlace terrestre: {m}", needHost: "Escribe la dirección del bróker, el usuario y la contraseña.",
       waiting: "Esperando naves en la misión <code>{m}</code>…<br>Pon <code>CALLSIGN</code> y <code>MISSION = \"{m}\"</code> en <code>config.py</code>, luego presiona Play en Wokwi o enciende el FlatSat.",
       netOk: "RED TERRESTRE: ACTIVA", netWait: "RED TERRESTRE: CONECTANDO", netDown: "RED TERRESTRE: CAÍDA", netDemo: "RED TERRESTRE: DEMO",
       POWER: "ENERGÍA", THERMAL: "TÉRMICO", ADCS: "ADCS", SUN: "SOL", COMMS: "COMUNIC.",
@@ -308,12 +308,24 @@
     setNet("netWait", "warn");
     const opts = { clientId: "dm1-mc-" + Math.random().toString(16).slice(2, 10), clean: true, reconnectPeriod: 3000, connectTimeout: 10000 };
     if (link.username) { opts.username = link.username; opts.password = link.password || ""; }
-    client = window.mqtt.connect(link.url, opts);
-    client.on("connect", () => { setNet("netOk", "ok"); subscribe(); });
-    client.on("reconnect", () => setNet("netWait", "warn"));
-    client.on("offline", () => setNet("netDown", "bad"));
-    client.on("error", () => setNet("netDown", "bad"));
-    client.on("message", (topic, buf) => {
+    let host = link.url; try { host = new URL(link.url).hostname; } catch (e) { /* keep url */ }
+    let lastNote = "", up = false;
+    const note = (k, v, cls) => { const m = t(k, v); if (m !== lastNote) { lastNote = m; log(m, cls); } };
+    const c = client = window.mqtt.connect(link.url, opts);
+    c.on("connect", () => { up = true; setNet("netOk", "ok"); note("linkUp", { h: host }, "ok"); subscribe(); });
+    c.on("reconnect", () => setNet("netWait", "warn"));
+    c.on("offline", () => setNet("netDown", "bad"));
+    c.on("close", () => { if (!up && client === c && !lastNote) note("linkReach", { h: host }, "bad"); });
+    c.on("error", (e) => {
+      setNet("netDown", "bad");
+      const m = String((e && (e.message || e.code)) || e);
+      if (/not authori|bad user|bad username|code 4|code 5|\b13[45]\b/i.test(m)) {
+        note("linkAuth", { u: opts.username || "" }, "bad");
+        try { c.end(true); } catch (x) { /* ignore */ }
+      } else if (/ENOTFOUND|getaddrinfo|failed|websocket/i.test(m)) note("linkReach", { h: host }, "bad");
+      else note("linkErr", { m }, "bad");
+    });
+    c.on("message", (topic, buf) => {
       const parts = topic.split("/"); // cdlab/v1/<mission>/<cs>/<kind>
       if (parts.length !== 5 || parts[2] !== mission) return;
       const cs = parts[3];
