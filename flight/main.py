@@ -91,6 +91,10 @@ class Spacecraft:
         self.wlan = network.WLAN(network.STA_IF)
         self.mqtt = None
         self.next_link_try = 0
+        self.wifi_ssid = None  # network being joined
+        self.wifi_since = 0
+        self.wifi_queue = []
+        self.wifi_cycle = False
         self.last_tlm = {"h_all": health.GREEN}
 
     # ---------------------------------------------------------------- time
@@ -134,23 +138,47 @@ class Spacecraft:
 
     # ---------------------------------------------------------------- comms
     def connect_wifi(self):
+        """Join Wi-Fi without stopping telemetry. Called every loop; returns True once Wi-Fi is up.
+
+        Joining can take a while, above all on the simulator's shared Wokwi-GUEST network, so the
+        join keeps going in the background while the spacecraft keeps flying. A network gets
+        config.WIFI_JOIN_S seconds before the next one in the list is tried.
+        """
         self.wlan.active(True)
         if self.wlan.isconnected():
+            if self.wifi_ssid:
+                print("COMMS: Wi-Fi up on", self.wifi_ssid, self.wlan.ifconfig()[0])
+                self.wifi_ssid = None
             return True
-        try:
-            seen = [n[0].decode() for n in self.wlan.scan()]
-        except Exception:
-            seen = []
-        nets = [n for n in config.WIFI_NETWORKS if not seen or n[0] in seen]
-        for ssid, pw in nets:
-            print("COMMS: joining Wi-Fi", ssid)
-            self.wlan.connect(ssid, pw)
-            for _ in range(100):
-                if self.wlan.isconnected():
-                    print("COMMS: Wi-Fi up", self.wlan.ifconfig()[0])
-                    return True
-                time.sleep_ms(100)
-        print("COMMS: no Wi-Fi. Telemetry continues on this serial screen only.")
+        now = time.ticks_ms()
+        if self.wifi_ssid:
+            failed = self.wlan.status() < 0  # wrong password, no network or join failed
+            waited = time.ticks_diff(now, self.wifi_since) / 1000
+            if not failed and waited < config.WIFI_JOIN_S:
+                return False  # still joining
+            if failed or len(self.wifi_queue) > 0 or not self.wifi_cycle:
+                print("COMMS: no Wi-Fi on %s (status %d). Telemetry continues on this serial screen only."
+                      % (self.wifi_ssid, self.wlan.status()))
+            else:
+                print("COMMS: still joining %s after %d s..." % (self.wifi_ssid, waited))
+                self.wifi_since = now
+                return False
+        if not self.wifi_queue:
+            try:
+                seen = [n[0].decode() for n in self.wlan.scan()]
+            except Exception:
+                seen = []
+            self.wifi_queue = [n for n in config.WIFI_NETWORKS if not seen or n[0] in seen] or list(config.WIFI_NETWORKS)
+            self.wifi_cycle = len(self.wifi_queue) == 1  # only one network in reach: keep waiting on it
+        ssid, pw = self.wifi_queue.pop(0)
+        print("COMMS: joining Wi-Fi", ssid)
+        self.wlan.connect(ssid, pw)
+        self.wifi_ssid = ssid
+        self.wifi_since = now
+        if self.wlan.isconnected():
+            print("COMMS: Wi-Fi up on", ssid, self.wlan.ifconfig()[0])
+            self.wifi_ssid = None
+            return True
         return False
 
     def connect_mqtt(self):
@@ -177,16 +205,17 @@ class Spacecraft:
         self.buzzer.chirp(1)  # beacon heard
 
     def link(self):
-        """Bring the link up if it is down. Retries every 10 seconds."""
+        """Bring the link up if it is down. Wi-Fi is checked every loop; the broker every 10 seconds."""
         if self.mqtt or self.radio_silent():
             return
-        now = time.ticks_ms()
-        if time.ticks_diff(now, self.next_link_try) < 0:
-            return
-        self.next_link_try = time.ticks_add(now, 10000)
         try:
-            if self.connect_wifi():
-                self.connect_mqtt()
+            if not self.connect_wifi():
+                return
+            now = time.ticks_ms()
+            if time.ticks_diff(now, self.next_link_try) < 0:
+                return
+            self.next_link_try = time.ticks_add(now, 10000)
+            self.connect_mqtt()
         except Exception as e:
             print("COMMS: ground link failed:", e)
             self.mqtt = None

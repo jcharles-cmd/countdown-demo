@@ -16,6 +16,8 @@ WIFI_NETWORKS = [
     ("Wokwi-GUEST", ""),
     ("DM1-GROUND", "change-this-password"),
 ]
+# Seconds to wait for one network before trying the next. The Wokwi-GUEST network can be slow.
+WIFI_JOIN_S = 30
 
 # MQTT broker (the "ground network").
 # Your private broker (EMQX Cloud Serverless or HiveMQ Cloud; both use TLS on port 8883)

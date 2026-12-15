@@ -137,17 +137,33 @@ class WLAN:
     def scan(self):
         return [(b"Wokwi-GUEST", b"", 6, -40, 0, 0)]
 
+    connects = 0
+
     def connect(self, ssid, pw):
-        self._up = FAKE["wifi"]
+        WLAN.connects += 1
+        self._tried = True
+        self._wait = FAKE.get("wifi_after", 0)  # polls before the join finishes
+        self._up = FAKE["wifi"] and self._wait == 0
 
     def isconnected(self):
+        if not self._up and self._tried and FAKE["wifi"] and self._wait > 0:
+            self._wait -= 1
+            self._up = self._wait == 0
         return self._up
 
     def ifconfig(self):
         return ("10.0.0.2", "255.255.255.0", "10.0.0.1", "8.8.8.8")
 
     def status(self, what=None):
-        return -52
+        if what == "rssi":
+            return -52
+        if self._up:
+            return 3  # link up
+        if self._tried and FAKE["wifi"]:
+            return 1  # joining
+        return -2 if self._tried else 0  # no network / down
+
+    _tried = False
 
 
 network.WLAN = WLAN

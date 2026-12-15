@@ -10,7 +10,8 @@ from conftest import FAKE, FakeMQTT
 @pytest.fixture
 def sc(monkeypatch):
     FAKE.update({"adc": {26: 0.24, 27: 0.5, 28: 0.73, 4: 0.214}, "pins": {}, "imu_present": True,
-                 "gyro_dps": (0.0, 0.0, 0.0), "dht": (24.0, 40.0), "wifi": True})
+                 "gyro_dps": (0.0, 0.0, 0.0), "dht": (24.0, 40.0), "wifi": True, "wifi_after": 0})
+    conftest.WLAN.connects = 0
     import mqtt_simple
     monkeypatch.setattr(mqtt_simple, "MQTTClient", FakeMQTT)
     import main
@@ -100,6 +101,14 @@ def test_no_wifi_keeps_flying_on_serial(sc, capsys):
     sc.run(max_steps=2)
     out = capsys.readouterr().out
     assert "no Wi-Fi" in out and "COM RED" in out
+
+
+def test_slow_wifi_join_keeps_waiting(sc, capsys):
+    FAKE["wifi_after"] = 4  # Wokwi-GUEST takes a few loops to join
+    sc.run(max_steps=8)
+    assert conftest.WLAN.connects == 1  # no restart while joining
+    assert "Wi-Fi up on Wokwi-GUEST" in capsys.readouterr().out
+    assert tlm_packets(FakeMQTT.instances[-1])
 
 
 def test_public_broker_without_login(sc):
