@@ -95,6 +95,7 @@ class Spacecraft:
         self.wifi_since = 0
         self.wifi_queue = []
         self.wifi_cycle = False
+        self.rssi_ok = True
         self.last_tlm = {"h_all": health.GREEN}
 
     # ---------------------------------------------------------------- time
@@ -299,10 +300,7 @@ class Spacecraft:
         t["lit"] = 1 if t["sun"] >= 40 else 0
         t["cpu_c"] = sensors.cpu_temp()
 
-        try:
-            t["rssi"] = self.wlan.status("rssi") if self.wlan.isconnected() else None
-        except Exception:
-            t["rssi"] = None
+        t["rssi"] = self.read_rssi()
         t["mem"] = gc.mem_free()
 
         health.evaluate(t)
@@ -316,6 +314,22 @@ class Spacecraft:
             t["h_com"] = health.GREEN
         t["h_all"] = health.worst(t["h_pwr"], t["h_thm"], t["h_adcs"], t["h_com"])
         return t
+
+    def read_rssi(self):
+        """Signal strength in dBm, or None. Some radios (and the Wokwi simulator) can't report it:
+        the read hangs about a second and returns nonsense, so after one bad read we stop asking."""
+        if not self.rssi_ok or not self.wlan.isconnected():
+            return None
+        t0 = time.ticks_ms()
+        try:
+            v = self.wlan.status("rssi")
+        except Exception:
+            v = None
+        if v is None or not (-120 <= v < 0) or time.ticks_diff(time.ticks_ms(), t0) > 500:
+            self.rssi_ok = False
+            print("COMMS: this radio gives no signal-strength reading; COM shows the ground link only.")
+            return None
+        return v
 
     def thermostat(self, bat_c):
         """Battery heater: on when cold, off when warm (two set points so it doesn't flicker)."""

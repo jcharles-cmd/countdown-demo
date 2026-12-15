@@ -156,7 +156,7 @@ class WLAN:
 
     def status(self, what=None):
         if what == "rssi":
-            return -52
+            return FAKE.get("rssi", -52)
         if self._up:
             return 3  # link up
         if self._tried and FAKE["wifi"]:

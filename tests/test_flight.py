@@ -10,7 +10,7 @@ from conftest import FAKE, FakeMQTT
 @pytest.fixture
 def sc(monkeypatch):
     FAKE.update({"adc": {26: 0.24, 27: 0.5, 28: 0.73, 4: 0.214}, "pins": {}, "imu_present": True,
-                 "gyro_dps": (0.0, 0.0, 0.0), "dht": (24.0, 40.0), "wifi": True, "wifi_after": 0})
+                 "gyro_dps": (0.0, 0.0, 0.0), "dht": (24.0, 40.0), "wifi": True, "wifi_after": 0, "rssi": -52})
     conftest.WLAN.connects = 0
     import mqtt_simple
     monkeypatch.setattr(mqtt_simple, "MQTTClient", FakeMQTT)
@@ -109,6 +109,14 @@ def test_slow_wifi_join_keeps_waiting(sc, capsys):
     assert conftest.WLAN.connects == 1  # no restart while joining
     assert "Wi-Fi up on Wokwi-GUEST" in capsys.readouterr().out
     assert tlm_packets(FakeMQTT.instances[-1])
+
+
+def test_no_rssi_reading_keeps_com_green(sc, capsys):
+    FAKE["rssi"] = -2147483648  # the Wokwi radio can't report signal strength
+    sc.run(max_steps=3)
+    pkts = tlm_packets(FakeMQTT.instances[-1])
+    assert pkts[-1]["rssi"] is None and pkts[-1]["h_com"] == 0 and pkts[-1]["h_all"] == 0
+    assert capsys.readouterr().out.count("no signal-strength reading") == 1
 
 
 def test_public_broker_without_login(sc):
