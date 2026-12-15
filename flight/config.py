@@ -47,6 +47,32 @@ PIN_SUN = 26       # light sensor AO, ADC0 (physical pin 31)
 PIN_BAT = 28       # battery sense, ADC2 (physical pin 34)
 PIN_LED_GREEN = 14 # (physical pin 19)
 PIN_LED_RED = 13   # (physical pin 17)
+# Full-kit additions (Dec 2026). Each one is optional: leave it unwired and the spacecraft still flies.
+PIN_SEP = 16       # separation switch: slot sensor DO, Remove Before Flight tag (physical pin 21)
+PIN_SERVO = 17     # antenna deploy servo, signal wire only (physical pin 22)
+PIN_BUZZER = 18    # beacon buzzer, through the transistor (physical pin 24)
+PIN_BAT_TEMP = 27  # battery thermistor divider, ADC1 (physical pin 32)
+PIN_LED_HEATER = 12  # yellow HEATER LED (physical pin 16)
+
+# --- Launch and separation (see the CubeSat Design Specification, rules 2.3.2, 2.4.4, 2.4.5) ---
+# Real CubeSats stay switched off in the rocket's dispenser until a switch springs open at separation.
+# Then they must wait 30 minutes before deploying antennas and 45 minutes before turning on the radio.
+# The demo uses seconds instead of minutes. Set both to 0 to skip the waits on the bench.
+DEPLOY_WAIT_S = 30
+RADIO_WAIT_S = 45
+# Slot-sensor output level while the tag is IN the slot. Most LM393 slot modules read 1 when blocked.
+# If the spacecraft "separates" while the tag is still in, change this to 0.
+SEP_TAG_IN_LEVEL = 1
+
+# --- Antenna servo angles (degrees) ---
+SERVO_STOWED = 0
+SERVO_DEPLOYED = 90
+
+# --- Battery heater thermostat (deg C) ---
+# Real heaters keep batteries above about 5 C. The demo set point is near room temperature,
+# so a warm finger on the thermistor turns the heater off.
+HEATER_ON_BELOW = 26.0
+HEATER_OFF_ABOVE = 28.0
 
 # The battery-sense pin reads half the battery voltage (a 2:1 divider, or the knob).
 BAT_SCALE = 2.0

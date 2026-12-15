@@ -9,14 +9,17 @@ from conftest import FAKE, FakeMQTT
 
 @pytest.fixture
 def sc(monkeypatch):
-    FAKE.update({"adc": {26: 0.24, 28: 0.73, 4: 0.214}, "imu_present": True,
+    FAKE.update({"adc": {26: 0.24, 27: 0.5, 28: 0.73, 4: 0.214}, "pins": {}, "imu_present": True,
                  "gyro_dps": (0.0, 0.0, 0.0), "dht": (24.0, 40.0), "wifi": True})
     import mqtt_simple
     monkeypatch.setattr(mqtt_simple, "MQTTClient", FakeMQTT)
     import main
     monkeypatch.setattr(main, "MQTTClient", FakeMQTT)
     monkeypatch.setattr(main.config, "CALLSIGN", "halcon-1")
+    monkeypatch.setattr(main.config, "DEPLOY_WAIT_S", 0)
+    monkeypatch.setattr(main.config, "RADIO_WAIT_S", 0)
     FakeMQTT.instances.clear()
+    conftest.PWM.log.clear()
     return main.Spacecraft()
 
 
@@ -119,3 +122,68 @@ def test_private_broker_uses_tls_and_login(sc, monkeypatch):
     assert c.kw["user"] == "dm1-spacecraft" and c.kw["password"] == "pw"
     assert c.kw["ssl"] is not None
     assert len(tlm_packets(c)) == 2
+
+
+# ---- full-kit additions: separation, antenna deploy, radio silence, heater, beacon ----
+
+def test_separation_then_deploy_then_aos_with_playback(sc):
+    sc.run(max_steps=2)
+    client = FakeMQTT.instances[-1]
+    evts = [e["evt"] for e in events(client)]
+    assert evts[:3] == ["AOS", "SEPARATION", "ANTENNA_DEPLOYED"]
+    assert events(client)[1].get("stored") == 1  # recorded during radio silence, sent at AOS
+    p = tlm_packets(client)[-1]
+    assert p["ant"] == 1 and sc.deployed
+
+
+def test_radio_stays_silent_during_wait(sc, monkeypatch, capsys):
+    import main
+    monkeypatch.setattr(main.config, "RADIO_WAIT_S", 999)
+    sc.run(max_steps=2)
+    assert not FakeMQTT.instances  # never tried to connect
+    out = capsys.readouterr().out
+    assert "SEPARATION" in out and "COM SILENT" in out
+    assert sc.last_tlm["h_com"] == 0 and sc.last_tlm["h_all"] == 0
+    assert [e["evt"] for e in sc.backlog][0] == "SEPARATION"
+
+
+def test_antenna_waits_for_deploy_time(sc, monkeypatch):
+    import main
+    monkeypatch.setattr(main.config, "DEPLOY_WAIT_S", 999)
+    sc.run(max_steps=1)
+    assert not sc.deployed and tlm_packets(FakeMQTT.instances[-1])[-1]["ant"] == 0
+
+
+def test_tag_in_holds_in_dispenser():
+    FAKE["pins"] = {16: 1}
+    import main
+    s = main.Spacecraft()
+    assert s.sep.tag_in()
+    FAKE["pins"] = {16: 0}
+    assert not s.sep.tag_in()
+
+
+def test_heater_on_when_cold_off_when_warm(sc):
+    FAKE["adc"][27] = 0.5  # 25 C, below the 26 C set point
+    sc.run(max_steps=1)
+    client = FakeMQTT.instances[-1]
+    assert tlm_packets(client)[-1]["heater"] == 1
+    FAKE["adc"][27] = 0.4  # about 34 C (warm finger)
+    sc.step()
+    p = tlm_packets(client)[-1]
+    assert p["heater"] == 0 and 33 < p["bat_c"] < 36
+    assert [e["evt"] for e in events(client) if e["evt"].startswith("HEATER")] == ["HEATER_ON", "HEATER_OFF"]
+
+
+def test_unplugged_thermistor_leaves_heater_off(sc):
+    FAKE["adc"][27] = 0.999
+    sc.run(max_steps=1)
+    p = tlm_packets(FakeMQTT.instances[-1])[-1]
+    assert p["bat_c"] is None and p["heater"] == 0 and p["h_all"] == 0
+
+
+def test_beacon_chirps_at_aos_and_twice_on_safe(sc):
+    FAKE["adc"][28] = 0.60
+    sc.run(max_steps=6)
+    tones = [d for n, d in conftest.PWM.log if n == 18 and d > 0]
+    assert len(tones) == 3  # one at AOS, two on AUTO_SAFE

@@ -16,6 +16,13 @@ Students open your shared link and press Play. They do not need a Wokwi account.
    `UNNAMED-xxxx` spacecraft appears.
 7. Save the project, name it **DM-1 FlatSat (simulator)**, and copy the share link into the student guide.
 
+## Launch in the simulator
+
+The slide switch labeled REMOVE BEFORE FLIGHT stands in for the tag in the slot sensor. At Play, the serial
+monitor says the tag is IN; slide the switch to separate. If it separates at once, the switch started on the
+other side: that is fine, or Stop, slide it back and press Play again. The antenna servo swings out at T+30 s,
+and the spacecraft connects (AOS) at T+45 s, with a beep.
+
 ## Fault injection in the simulator
 
 Click a part while the simulation runs to change it:
@@ -26,6 +33,7 @@ Click a part while the simulation runs to change it:
 | DHT22 | Temperature to 60 °C | THERMAL red |
 | MPU6050 | Rotation X to 45 °/s | ADCS red (tumbling) |
 | Light sensor | Lux to 1 | SUN shows ECLIPSE (a state, not a fault) |
+| Thermistor (NTC) | Temperature to 30 °C, then back to 20 °C | HEATER OFF, then HEATER ON |
 
 ## If it does not connect
 

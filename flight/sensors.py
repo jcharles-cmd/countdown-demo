@@ -2,7 +2,8 @@
 # so an unplugged wire shows up as NO DATA instead of crashing the spacecraft.
 
 import time
-from machine import Pin, ADC, I2C
+import math
+from machine import Pin, ADC, I2C, PWM
 
 try:
     import dht
@@ -77,7 +78,9 @@ class Thermal:
 
 
 class SunSensor:
-    """Light-sensor module on an analog pin. More light = lower voltage on AO."""
+    """Light sensor on an analog pin. More light = lower voltage.
+    FlatSat: 10 kOhm from 3V3 to GP26, photoresistor from GP26 to GND (a voltage divider).
+    The old light-sensor module's AO pin works the same way."""
 
     def __init__(self, pin):
         self.adc = ADC(Pin(pin))
@@ -97,6 +100,69 @@ class Battery:
 
     def read(self):
         return round(self.adc.read_u16() / 65535 * VREF * self.scale, 2)
+
+
+class BatteryTemp:
+    """10 kOhm NTC thermistor (B = 3950) taped to the battery.
+    FlatSat: 10 kOhm from 3V3 to GP27, thermistor from GP27 to GND.
+    Returns deg C, or None when the thermistor is unplugged or shorted."""
+
+    R_FIXED = 10000
+    R0 = 10000
+    T0 = 298.15
+    BETA = 3950
+
+    def __init__(self, pin):
+        self.adc = ADC(Pin(pin))
+
+    def read(self):
+        v = self.adc.read_u16() / 65535
+        if v < 0.02 or v > 0.98:
+            return None
+        r = self.R_FIXED * v / (1 - v)
+        t = 1 / (1 / self.T0 + math.log(r / self.R0) / self.BETA) - 273.15
+        return round(t, 1)
+
+
+class SeparationSwitch:
+    """Remove Before Flight tag in the slot sensor. In the simulator, a slide switch.
+    With nothing wired, the pull-down reads 0, so the spacecraft separates at power-on as before."""
+
+    def __init__(self, pin, tag_in_level):
+        self.pin = Pin(pin, Pin.IN, Pin.PULL_DOWN)
+        self.tag_in_level = tag_in_level
+
+    def tag_in(self):
+        return self.pin.value() == self.tag_in_level
+
+
+class Servo:
+    """Antenna deploy servo (SG90): 50 Hz pulses, 0.5 ms = 0 deg, 2.5 ms = 180 deg."""
+
+    def __init__(self, pin):
+        self.pwm = PWM(Pin(pin))
+        self.pwm.freq(50)
+
+    def angle(self, deg):
+        ms = 0.5 + 2.0 * max(0, min(180, deg)) / 180
+        self.pwm.duty_u16(int(ms / 20 * 65535))
+
+
+class Buzzer:
+    """Beacon buzzer. A 2 kHz tone works for both the kit's active and passive buzzers."""
+
+    def __init__(self, pin):
+        self.pwm = PWM(Pin(pin))
+        self.pwm.duty_u16(0)
+
+    def chirp(self, n=1, ms=120):
+        for i in range(n):
+            self.pwm.freq(2000)
+            self.pwm.duty_u16(32768)
+            time.sleep_ms(ms)
+            self.pwm.duty_u16(0)
+            if i < n - 1:
+                time.sleep_ms(ms)
 
 
 def cpu_temp():

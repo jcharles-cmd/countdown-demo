@@ -14,7 +14,8 @@ sys.path.insert(0, os.path.join(ROOT, "flight"))
 
 # Values the fake sensors return. Tests edit these.
 FAKE = {
-    "adc": {26: 0.24, 28: 0.73, 4: 0.214},  # fraction of 3.3 V per pin
+    "adc": {26: 0.24, 27: 0.5, 28: 0.73, 4: 0.214},  # fraction of 3.3 V per pin (27: 0.5 = 25 C)
+    "pins": {},  # input pin levels, e.g. {16: 1} = Remove Before Flight tag in
     "imu_present": True,
     "gyro_dps": (0.0, 0.0, 0.0),
     "dht": (24.0, 40.0),  # None = unplugged
@@ -37,15 +38,34 @@ machine = types.ModuleType("machine")
 class Pin:
     OUT = 1
     IN = 0
+    PULL_DOWN = 2
 
-    def __init__(self, n, mode=None):
+    def __init__(self, n, mode=None, pull=None):
         self.n = n
+        self.mode = mode
         self._v = 0
 
     def value(self, v=None):
         if v is None:
+            if self.mode == Pin.IN:
+                return FAKE["pins"].get(self.n, 0)
             return self._v
         self._v = v
+
+
+class PWM:
+    log = []  # (pin, duty) for every duty change
+
+    def __init__(self, pin):
+        self.n = pin.n
+        self.duty = 0
+
+    def freq(self, f):
+        self.f = f
+
+    def duty_u16(self, d):
+        self.duty = d
+        PWM.log.append((self.n, d))
 
 
 class ADC:
@@ -77,7 +97,7 @@ class I2C:
         return b"".join(_s16(v) for v in raw)
 
 
-machine.Pin, machine.ADC, machine.I2C = Pin, ADC, I2C
+machine.Pin, machine.ADC, machine.I2C, machine.PWM = Pin, ADC, I2C, PWM
 sys.modules["machine"] = machine
 
 # ---- dht ---------------------------------------------------------------------

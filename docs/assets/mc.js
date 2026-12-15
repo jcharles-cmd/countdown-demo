@@ -32,6 +32,8 @@
       sendQ: "SEND {c}?", sent: "Command {c} sent to {s}", ack: "{s} ACK {c}", nak: "{s} NAK {c}",
       aosEvt: "{s} acquisition of signal (AOS)", losEvt: "{s} loss of signal (LOS)",
       change: "{s} {sub} {a} → {b}", mode: "{s} mode {a} → {b}", autoSafe: "{s} put itself in SAFE mode ({w})",
+      sepEvt: "{s} separated from the rocket at {m}", deployEvt: "{s} antenna deployed at {m}", stored: " (stored, played back at AOS)",
+      heaterOn: "{s} battery heater ON ({c} °C)", heaterOff: "{s} battery heater OFF ({c} °C)", batt: "BATT", heater: "HEATER",
       pollWho: "FLIGHT polls each position for {s}", go: "GO", nogo: "NO-GO",
       verdictGo: "{s} IS GO", verdictNo: "{s} IS NO-GO — HOLD", none: "No spacecraft yet",
       co: {
@@ -60,6 +62,8 @@
       sendQ: "¿ENVIAR {c}?", sent: "Comando {c} enviado a {s}", ack: "{s} ACK {c}", nak: "{s} NAK {c}",
       aosEvt: "{s} adquisición de señal (AOS)", losEvt: "{s} pérdida de señal (LOS)",
       change: "{s} {sub} {a} → {b}", mode: "{s} modo {a} → {b}", autoSafe: "{s} entró sola a modo SEGURO ({w})",
+      sepEvt: "{s} se separó del cohete en {m}", deployEvt: "{s} desplegó la antena en {m}", stored: " (guardado, enviado en AOS)",
+      heaterOn: "{s} calentador de batería ENCENDIDO ({c} °C)", heaterOff: "{s} calentador de batería APAGADO ({c} °C)", batt: "BAT", heater: "CALENT.",
       pollWho: "FLIGHT sondea cada posición para {s}", go: "GO", nogo: "NO-GO",
       verdictGo: "{s} ESTÁ GO", verdictNo: "{s} ESTÁ NO-GO — ESPERA", none: "Aún no hay naves",
       co: {
@@ -72,7 +76,7 @@
     },
   };
   let lang = (Q.get("lang") || localGet("dm1.lang") || "en") === "es" ? "es" : "en";
-  const BUILD = "2026-11-28d";
+  const BUILD = "2026-12-15a";
   const t = (k, vars) => {
     let s = T[lang][k] ?? T.en[k] ?? k;
     if (vars) for (const [a, b] of Object.entries(vars)) s = s.split("{" + a + "}").join(b);
@@ -112,7 +116,8 @@
   const HNAMES = ["GREEN", "YELLOW", "RED", "NO DATA"];
   const SUBS = [
     { key: "POWER", h: "h_pwr", fmt: (p) => num(p.bat_v, 2, " V") },
-    { key: "THERMAL", h: "h_thm", fmt: (p) => num(p.air_c, 1, " °C") + (p.rh == null ? "" : "  " + num(p.rh, 0, "%")) },
+    { key: "THERMAL", h: "h_thm", fmt: (p) => num(p.air_c, 1, " °C") + (p.rh == null ? "" : "  " + num(p.rh, 0, "%"))
+        + (p.bat_c == null ? "" : `  ${t("batt")} ${num(p.bat_c, 0, "°")}`) + (p.heater ? `  ${t("heater")}` : "") },
     { key: "ADCS", h: "h_adcs", fmt: (p) => num(p.rate, 1, " °/s") },
     { key: "SUN", h: null, fmt: (p) => num(p.sun, 0, "%") },
     { key: "COMMS", h: "h_com", fmt: (p) => p.rssi == null ? "LINK" : num(p.rssi, 0, " dBm") },
@@ -183,11 +188,15 @@
   }
 
   function onEvent(cs, e) {
-    if (!fleet.has(cs) && e.evt !== "AOS") return;
+    if (!fleet.has(cs) && !["AOS", "SEPARATION", "ANTENNA_DEPLOYED"].includes(e.evt)) return;
     const sc = fleet.get(cs);
     if (e.evt === "ACK") log(t("ack", { s: cs, c: e.cmd }), "ok");
     else if (e.evt === "NAK") log(t("nak", { s: cs, c: e.cmd }), "warn");
     else if (e.evt === "AUTO_SAFE") log(t("autoSafe", { s: cs, w: e.why || "" }), "bad");
+    else if (e.evt === "SEPARATION") log(t("sepEvt", { s: cs, m: metStr(e.met || 0) }) + (e.stored ? t("stored") : ""), "info");
+    else if (e.evt === "ANTENNA_DEPLOYED") log(t("deployEvt", { s: cs, m: metStr(e.met || 0) }) + (e.stored ? t("stored") : ""), "ok");
+    else if (e.evt === "HEATER_ON") log(t("heaterOn", { s: cs, c: num(e.bat_c, 0, "") }), "info");
+    else if (e.evt === "HEATER_OFF") log(t("heaterOff", { s: cs, c: num(e.bat_c, 0, "") }), "info");
     else if (e.evt === "LOS" && sc) { sc.aos = false; log(t("losEvt", { s: cs }), "bad"); render(sc); }
   }
 

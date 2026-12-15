@@ -1,8 +1,12 @@
 # DM-1 flight software for the Countdown Demo FlatSat.
 # Runs unchanged in the Wokwi simulator (SIL) and on a Raspberry Pi Pico 2 W (HIL).
 #
+# At power-on the spacecraft waits in the "dispenser" until the Remove Before Flight tag is pulled
+# (separation). Then, like a real CubeSat, it waits before deploying its antenna and before
+# turning on its radio (config.DEPLOY_WAIT_S, config.RADIO_WAIT_S).
+#
 # Every second the spacecraft:
-#   1. reads its sensors,
+#   1. reads its sensors and runs the battery heater thermostat,
 #   2. judges its own health against limits (health.py),
 #   3. sends a telemetry packet to mission control over MQTT,
 #   4. listens for commands: PING, SAFE, NOMINAL, LED_TEST.
@@ -20,7 +24,7 @@ import health
 import sensors
 from mqtt_simple import MQTTClient
 
-FSW_VERSION = "DM1-FSW 1.0"
+FSW_VERSION = "DM1-FSW 1.1"
 LOOP_MS = 100  # inner loop: LEDs and command polling at 10 Hz
 
 
@@ -74,6 +78,15 @@ class Spacecraft:
         self.thermal = sensors.Thermal(config.PIN_DHT)
         self.sun = sensors.SunSensor(config.PIN_SUN)
         self.battery = sensors.Battery(config.PIN_BAT, config.BAT_SCALE)
+        self.bat_temp = sensors.BatteryTemp(config.PIN_BAT_TEMP)
+        self.heater_led = Pin(config.PIN_LED_HEATER, Pin.OUT)
+        self.heater = False
+        self.sep = sensors.SeparationSwitch(config.PIN_SEP, config.SEP_TAG_IN_LEVEL)
+        self.servo = sensors.Servo(config.PIN_SERVO)
+        self.servo.angle(config.SERVO_STOWED)
+        self.deployed = False
+        self.buzzer = sensors.Buzzer(config.PIN_BUZZER)
+        self.backlog = []  # events recorded during radio silence, sent at first contact
 
         self.wlan = network.WLAN(network.STA_IF)
         self.mqtt = None
@@ -82,13 +95,42 @@ class Spacecraft:
 
     # ---------------------------------------------------------------- time
     def met(self):
-        """Mission elapsed time in seconds since power-on."""
+        """Mission elapsed time in seconds since separation (power-on if no tag is fitted)."""
         return time.ticks_diff(time.ticks_ms(), self.boot_ms) / 1000
 
     @staticmethod
     def met_str(s):
         s = int(s)
         return "T+%02d:%02d:%02d" % (s // 3600, (s // 60) % 60, s % 60)
+
+    # ---------------------------------------------------------------- launch
+    def wait_for_separation(self):
+        """Stay in the dispenser, radio off, until the Remove Before Flight tag is pulled."""
+        if self.sep.tag_in():
+            print("LAUNCH: in the dispenser. Remove Before Flight tag is IN. Radio and antenna stay off.")
+            print("LAUNCH: pull the tag to separate from the rocket.")
+            last = time.ticks_ms()
+            while self.sep.tag_in():
+                if time.ticks_diff(time.ticks_ms(), last) >= 5000:
+                    last = time.ticks_ms()
+                    print("LAUNCH: waiting for separation...")
+                time.sleep_ms(50)
+        self.boot_ms = time.ticks_ms()  # mission clock starts at separation
+        print("LAUNCH: SEPARATION! Mission clock started. Antenna deploys at T+%ds, radio on at T+%ds." % (
+            config.DEPLOY_WAIT_S, config.RADIO_WAIT_S))
+        self.event("SEPARATION")
+
+    def radio_silent(self):
+        return self.met() < config.RADIO_WAIT_S
+
+    def deploy(self):
+        """Swing the antenna out once the deploy wait is over."""
+        if self.deployed or self.met() < config.DEPLOY_WAIT_S:
+            return
+        self.servo.angle(config.SERVO_DEPLOYED)
+        self.deployed = True
+        print("DEPLOY: antenna deployed at", self.met_str(self.met()))
+        self.event("ANTENNA_DEPLOYED")
 
     # ---------------------------------------------------------------- comms
     def connect_wifi(self):
@@ -127,10 +169,16 @@ class Spacecraft:
         self.mqtt = c
         self.event("AOS", fsw=FSW_VERSION)
         print("COMMS: AOS - connected to ground at", config.BROKER, "(private, TLS)" if config.TLS else "(PUBLIC test broker)")
+        # Play back what happened during radio silence, like stored telemetry on a real first pass.
+        backlog, self.backlog = self.backlog, []
+        for msg in backlog:
+            msg["stored"] = 1
+            self.send(self.t_evt, msg)
+        self.buzzer.chirp(1)  # beacon heard
 
     def link(self):
         """Bring the link up if it is down. Retries every 10 seconds."""
-        if self.mqtt:
+        if self.mqtt or self.radio_silent():
             return
         now = time.ticks_ms()
         if time.ticks_diff(now, self.next_link_try) < 0:
@@ -158,6 +206,9 @@ class Spacecraft:
     def event(self, name, **extra):
         msg = {"sc": self.callsign, "evt": name, "met": round(self.met(), 1), "mode": self.mode}
         msg.update(extra)
+        if not self.mqtt and name in ("SEPARATION", "ANTENNA_DEPLOYED"):
+            self.backlog.append(msg)
+            return
         self.send(self.t_evt, msg)
 
     def poll_commands(self):
@@ -175,8 +226,11 @@ class Spacecraft:
         if cmd == "PING":
             self.event("ACK", cmd=cmd)
         elif cmd == "SAFE":
+            entering = self.mode != "SAFE"
             self.mode = "SAFE"
             self.event("ACK", cmd=cmd)
+            if entering:
+                self.buzzer.chirp(2)
         elif cmd == "NOMINAL":
             self.mode = "NOMINAL"
             self.red_power_count = 0
@@ -207,6 +261,11 @@ class Spacecraft:
         else:
             t["rate"] = None
 
+        t["bat_c"] = self.bat_temp.read()
+        self.thermostat(t["bat_c"])
+        t["heater"] = 1 if self.heater else 0
+        t["ant"] = 1 if self.deployed else 0
+
         t["sun"] = self.sun.read()
         t["lit"] = 1 if t["sun"] >= 40 else 0
         t["cpu_c"] = sensors.cpu_temp()
@@ -219,12 +278,31 @@ class Spacecraft:
 
         health.evaluate(t)
         # COMMS: no ground link is RED; link up without a signal reading is GREEN.
-        if not self.mqtt:
+        if self.radio_silent():
+            t["h_com"] = health.GREEN  # radio off on purpose (launch rules), not a fault
+            t["radio"] = "SILENT"
+        elif not self.mqtt:
             t["h_com"] = health.RED
         elif t["rssi"] is None:
             t["h_com"] = health.GREEN
         t["h_all"] = health.worst(t["h_pwr"], t["h_thm"], t["h_adcs"], t["h_com"])
         return t
+
+    def thermostat(self, bat_c):
+        """Battery heater: on when cold, off when warm (two set points so it doesn't flicker)."""
+        if bat_c is None:
+            on = False  # no reading: leave the heater off rather than cook the battery
+        elif bat_c < config.HEATER_ON_BELOW:
+            on = True
+        elif bat_c > config.HEATER_OFF_ABOVE:
+            on = False
+        else:
+            on = self.heater
+        if on != self.heater:
+            self.heater = on
+            print("THERM: battery heater", "ON" if on else "OFF", "(battery %s)" % self.fmt(bat_c, "C"))
+            self.event("HEATER_ON" if on else "HEATER_OFF", bat_c=bat_c)
+        self.heater_led.value(1 if self.heater else 0)
 
     def protect(self, t):
         """Auto-safe: if POWER stays RED, the spacecraft puts itself in SAFE mode."""
@@ -237,6 +315,7 @@ class Spacecraft:
             t["mode"] = "SAFE"
             print("FDIR : POWER red for %d packets -> SAFE mode" % self.red_power_count)
             self.event("AUTO_SAFE", why="POWER red", bat_v=t["bat_v"])
+            self.buzzer.chirp(2)
 
     @staticmethod
     def fmt(v, unit, nd=1):
@@ -244,13 +323,15 @@ class Spacecraft:
 
     def show(self, t):
         n = health.NAMES
-        print("%s %s #%d %s | PWR %s %s | THM %s %s | ADCS %s %s | SUN %d%% %s | COM %s | ALL %s" % (
+        print("%s %s #%d %s | PWR %s %s | THM %s %s BATT %s HTR %s | ADCS %s %s | SUN %d%% %s | ANT %s | COM %s | ALL %s" % (
             self.met_str(t["met"]), self.callsign, t["seq"], t["mode"],
             self.fmt(t["bat_v"], "V", 2), n[t["h_pwr"]],
             self.fmt(t["air_c"], "C"), n[t["h_thm"]],
+            self.fmt(t["bat_c"], "C"), "ON" if t["heater"] else "OFF",
             self.fmt(t["rate"], "dps"), n[t["h_adcs"]],
             t["sun"], "LIT" if t["lit"] else "ECLIPSE",
-            n[t["h_com"]], n[t["h_all"]]))
+            "OUT" if t["ant"] else "STOWED",
+            "SILENT" if t.get("radio") == "SILENT" else n[t["h_com"]], n[t["h_all"]]))
 
     # ---------------------------------------------------------------- lights
     def lights(self, tick):
@@ -258,7 +339,9 @@ class Spacecraft:
             on = tick % 2
             self.green.value(on)
             self.red.value(1 - on)
+            self.heater_led.value(on)
             return
+        self.heater_led.value(1 if self.heater else 0)
         h = self.last_tlm["h_all"]
         blink = (tick // 5) % 2  # 1 Hz blink
         if self.mode == "SAFE":
@@ -276,6 +359,7 @@ class Spacecraft:
 
     # ---------------------------------------------------------------- main loop
     def step(self):
+        self.deploy()
         t = self.collect()
         self.protect(t)
         self.last_tlm = t
@@ -289,6 +373,7 @@ class Spacecraft:
             print("!! No broker_login.py: using the PUBLIC test broker. Fine for a bench test only.")
         print("Telemetry topic:", self.t_tlm)
         print("=" * 60)
+        self.wait_for_separation()
         steps = 0
         tick = 0
         next_tlm = time.ticks_ms()
