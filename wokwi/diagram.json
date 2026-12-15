@@ -2,345 +2,147 @@
   "version": 1,
   "author": "DM-1 Countdown Demo",
   "editor": "wokwi",
+  "dependencies": {},
   "parts": [
     {
       "type": "board-pi-pico-2w",
       "id": "pico",
       "top": 0,
       "left": 0,
-      "attrs": {
-        "env": "PASTE-FROM-TEMPLATE"
-      }
+      "attrs": { "env": "PASTE-FROM-TEMPLATE" }
     },
     {
       "type": "wokwi-mpu6050",
       "id": "imu",
-      "top": -140,
-      "left": 160,
+      "top": -92.4,
+      "left": -10.4,
       "attrs": {}
     },
     {
       "type": "wokwi-dht22",
       "id": "dht",
-      "top": -150,
-      "left": -110,
-      "attrs": {
-        "temperature": "24",
-        "humidity": "40"
-      }
+      "top": -90.4,
+      "left": -221.2,
+      "attrs": { "temperature": "24", "humidity": "40" }
     },
     {
       "type": "wokwi-photoresistor-sensor",
       "id": "sun",
-      "top": 210,
-      "left": -200,
-      "attrs": {
-        "lux": "500"
-      }
+      "top": 420.0,
+      "left": -190.8,
+      "attrs": { "lux": "500" }
     },
     {
       "type": "wokwi-potentiometer",
       "id": "battery",
-      "top": 210,
-      "left": 150,
-      "attrs": {
-        "value": "750"
-      }
+      "top": -1.6,
+      "left": 149.6,
+      "attrs": { "value": "750" }
     },
     {
       "type": "wokwi-led",
       "id": "led_green",
-      "top": 40,
-      "left": -120,
-      "attrs": {
-        "color": "green",
-        "label": "GOOD"
-      }
+      "top": 200.4,
+      "left": -146.2,
+      "attrs": { "color": "green", "label": "GOOD" }
     },
     {
       "type": "wokwi-led",
       "id": "led_red",
-      "top": 100,
-      "left": -120,
-      "attrs": {
-        "color": "red",
-        "label": "ALARM"
-      }
+      "top": 130.4,
+      "left": -184.6,
+      "attrs": { "color": "red", "label": "ALARM" }
     },
     {
       "type": "wokwi-resistor",
       "id": "r_green",
-      "top": 70,
-      "left": -80,
-      "rotate": 90,
-      "attrs": {
-        "value": "220"
-      }
+      "top": 254.0,
+      "left": -81.2,
+      "attrs": { "value": "220" }
     },
     {
       "type": "wokwi-resistor",
       "id": "r_red",
-      "top": 130,
-      "left": -80,
-      "rotate": 90,
-      "attrs": {
-        "value": "220"
-      }
+      "top": 155.2,
+      "left": -119.6,
+      "attrs": { "value": "220" }
     },
     {
       "type": "wokwi-slide-switch",
       "id": "rbf_tag",
-      "top": -60,
-      "left": -200,
-      "attrs": {
-        "label": "REMOVE BEFORE FLIGHT"
-      }
+      "top": 260,
+      "left": 60,
+      "attrs": { "label": "REMOVE BEFORE FLIGHT" }
     },
     {
       "type": "wokwi-servo",
       "id": "antenna",
-      "top": -150,
-      "left": 300,
+      "top": -54.0,
+      "left": 249.2,
       "attrs": {}
     },
     {
       "type": "wokwi-buzzer",
       "id": "beacon",
-      "top": 120,
-      "left": 300,
-      "attrs": {
-        "volume": "0.2"
-      }
+      "top": 211.6,
+      "left": 140.4,
+      "attrs": { "volume": "0.2" }
     },
     {
       "type": "wokwi-ntc-temperature-sensor",
       "id": "bat_temp",
-      "top": 300,
-      "left": 0,
-      "attrs": {
-        "temperature": "24"
-      }
+      "top": 320.0,
+      "left": -150.8,
+      "attrs": { "temperature": "24" }
     },
     {
       "type": "wokwi-led",
       "id": "led_heater",
-      "top": 160,
-      "left": -120,
-      "attrs": {
-        "color": "yellow",
-        "label": "HEATER"
-      }
+      "top": 60.4,
+      "left": -175.0,
+      "attrs": { "color": "yellow", "label": "HEATER" }
     },
     {
       "type": "wokwi-resistor",
       "id": "r_heater",
-      "top": 190,
-      "left": -80,
-      "rotate": 90,
-      "attrs": {
-        "value": "220"
-      }
+      "top": 114.0,
+      "left": -119.6,
+      "attrs": { "value": "220" }
     }
   ],
   "connections": [
-    [
-      "imu:VCC",
-      "pico:3V3",
-      "red",
-      []
-    ],
-    [
-      "imu:GND",
-      "pico:GND.8",
-      "black",
-      []
-    ],
-    [
-      "imu:SDA",
-      "pico:GP4",
-      "blue",
-      []
-    ],
-    [
-      "imu:SCL",
-      "pico:GP5",
-      "yellow",
-      []
-    ],
-    [
-      "dht:VCC",
-      "pico:3V3",
-      "red",
-      []
-    ],
-    [
-      "dht:GND",
-      "pico:GND.1",
-      "black",
-      []
-    ],
-    [
-      "dht:SDA",
-      "pico:GP15",
-      "green",
-      []
-    ],
-    [
-      "sun:VCC",
-      "pico:3V3",
-      "red",
-      []
-    ],
-    [
-      "sun:GND",
-      "pico:GND.3",
-      "black",
-      []
-    ],
-    [
-      "sun:AO",
-      "pico:GP26",
-      "orange",
-      []
-    ],
-    [
-      "battery:VCC",
-      "pico:3V3",
-      "red",
-      []
-    ],
-    [
-      "battery:GND",
-      "pico:GND.6",
-      "black",
-      []
-    ],
-    [
-      "battery:SIG",
-      "pico:GP28",
-      "violet",
-      []
-    ],
-    [
-      "pico:GP14",
-      "r_green:1",
-      "green",
-      []
-    ],
-    [
-      "r_green:2",
-      "led_green:A",
-      "green",
-      []
-    ],
-    [
-      "led_green:C",
-      "pico:GND.4",
-      "black",
-      []
-    ],
-    [
-      "pico:GP13",
-      "r_red:1",
-      "orange",
-      []
-    ],
-    [
-      "r_red:2",
-      "led_red:A",
-      "orange",
-      []
-    ],
-    [
-      "led_red:C",
-      "pico:GND.4",
-      "black",
-      []
-    ],
-    [
-      "rbf_tag:1",
-      "pico:3V3",
-      "red",
-      []
-    ],
-    [
-      "rbf_tag:3",
-      "pico:GND.2",
-      "black",
-      []
-    ],
-    [
-      "rbf_tag:2",
-      "pico:GP16",
-      "white",
-      []
-    ],
-    [
-      "antenna:V+",
-      "pico:VBUS",
-      "red",
-      []
-    ],
-    [
-      "antenna:GND",
-      "pico:GND.7",
-      "black",
-      []
-    ],
-    [
-      "antenna:PWM",
-      "pico:GP17",
-      "orange",
-      []
-    ],
-    [
-      "beacon:1",
-      "pico:GND.5",
-      "black",
-      []
-    ],
-    [
-      "beacon:2",
-      "pico:GP18",
-      "purple",
-      []
-    ],
-    [
-      "bat_temp:VCC",
-      "pico:3V3",
-      "red",
-      []
-    ],
-    [
-      "bat_temp:GND",
-      "pico:GND.6",
-      "black",
-      []
-    ],
-    [
-      "bat_temp:OUT",
-      "pico:GP27",
-      "gold",
-      []
-    ],
-    [
-      "pico:GP12",
-      "r_heater:1",
-      "gold",
-      []
-    ],
-    [
-      "r_heater:2",
-      "led_heater:A",
-      "gold",
-      []
-    ],
-    [
-      "led_heater:C",
-      "pico:GND.4",
-      "black",
-      []
-    ]
-  ],
-  "dependencies": {}
+    [ "imu:SDA", "pico:GP4", "blue", [ "v-9.38", "h-54.4", "v156.85", "h25.25" ] ],
+    [ "imu:SCL", "pico:GP5", "yellow", [ "v-4.58", "v-14.4", "h-73.6", "v176.05", "h9.6", "h25.25" ] ],
+    [ "imu:GND", "pico:GND.8", "black", [ "v-14.18", "h51.2", "v132.85", "h-9.6", "h-23.06" ] ],
+    [ "imu:VCC", "pico:3V3", "red", [ "v-4.58", "h27.2", "v52.8", "h24", "v76.8", "h-4.8", "v9.6", "h-14.4", "v3.25", "h-23.06" ] ],
+    [ "dht:VCC", "imu:VCC", "red", [ "v-9.5", "h163", "v-130.2", "h107.2", "v28.58" ] ],
+    [ "dht:GND", "led_heater:C", "black", [ "v4.3", "v70.45", "h17.4", "v3.15" ] ],
+    [ "dht:SDA", "pico:GP15", "green", [ "v229.9", "h95.9", "v-52.8", "h76.8", "v-6.39", "h4.8", "h25.25" ] ],
+    [ "pico:GP12", "r_heater:2", "gold", [ "h-25.25", "v-37.16", "h-41.6" ] ],
+    [ "r_heater:1", "led_heater:A", "gold", [ "h-0.4", "v-14.05", "h-30", "v-3.2" ] ],
+    [ "pico:GP13", "r_red:2", "orange", [ "h-25.25", "h-38.4", "v-5.56", "h-3.2" ] ],
+    [ "r_red:1", "led_red:A", "orange", [ "h-0.4", "v11.95", "h-39.6", "v-0.4" ] ],
+    [ "pico:GP14", "r_green:2", "green", [ "h-25.25", "h0.4", "v74.04", "h-3.6" ] ],
+    [ "r_green:1", "led_green:A", "green", [ "h-0.4", "v-14.85", "h-39.6", "v-2.4" ] ],
+    [ "led_heater:C", "led_red:C", "black", [ "v3.2", "h-27.2", "v67.2", "h17.6", "v-0.4" ] ],
+    [ "led_red:C", "led_green:C", "black", [ "v72.4", "h38.4", "v-2.4" ] ],
+    [ "led_green:C", "pico:GND.4", "black", [ "v-2.4", "h-17.6", "v-48", "h115.2", "v-15.99", "h14.4", "h25.25" ] ],
+    [ "battery:SIG", "pico:GP28", "violet", [ "v22.75", "h-87.8", "v-19.2", "h-4.8", "h-23.06" ] ],
+    [ "battery:VCC", "pico:3V3", "red", [ "v0.3", "h31.8", "v-76.8", "h-91.2", "v60.85", "h-43.2", "h-23.06" ] ],
+    [ "battery:GND", "pico:GND.7", "black", [ "v13.15", "h-82.6", "h-23.06" ] ],
+    [ "antenna:V+", "pico:VBUS", "red", [ "h-9.2", "v-15.1", "h-4.8", "v-19.2", "h-139.2", "v41.65", "h-23.06" ] ],
+    [ "antenna:PWM", "pico:GP17", "orange", [ "h-4.4", "v170.61", "h-148.8", "h-23.06" ] ],
+    [ "antenna:GND", "battery:GND", "black", [ "h-4.4", "v-15.2", "h-115.2", "v86.4", "h49", "v-0.3" ] ],
+    [ "beacon:2", "pico:GP18", "purple", [ "v-12.4", "h-62.2", "v-116.79", "h-19.2", "h-23.06" ] ],
+    [ "beacon:1", "rbf_tag:3", "black", [ "v2", "h-81.9", "v-3.6" ] ],
+    [ "rbf_tag:2", "pico:GP16", "white", [ "v13.2", "h-21.6", "v-48", "h41.6", "v-63.99", "h-23.06" ] ],
+    [ "rbf_tag:1", "dht:VCC", "red", [ "v-6", "h-272.7", "v-263.5" ] ],
+    [ "rbf_tag:3", "pico:GND.5", "black", [ "v-6", "h20.1", "v-111.99", "h-9.6", "h-23.06" ] ],
+    [ "bat_temp:OUT", "pico:GP27", "gold", [ "h1.4", "v8.9", "h225.6", "v-275.15", "h-110.4", "v-8.05", "h-4.8", "v-1.55", "h-23.06" ] ],
+    [ "bat_temp:VCC", "rbf_tag:1", "red", [ "h1.4", "v-0.6", "h9.6", "v-57.6", "h71.3", "v-3.6" ] ],
+    [ "bat_temp:GND", "beacon:1", "black", [ "h1.4", "v-24.6", "h181.8", "v-26" ] ],
+    [ "sun:AO", "pico:GP26", "orange", [ "h239.6", "v-335.9", "h-124.8", "v-30.35", "h-23.06" ] ],
+    [ "sun:VCC", "bat_temp:VCC", "red", [ "h14", "v-80.2", "h-11" ] ],
+    [ "sun:GND", "bat_temp:GND", "black", [ "h23.6", "v-99.8", "h-20.6" ] ]
+  ]
 }
