@@ -76,8 +76,8 @@ SEPARATION and ANTENNA_DEPLOYED happen during radio silence and arrive at AOS ma
 | Green LED + 220 Ω | long leg via resistor | GP14 | 19 | green |
 | Red LED + 220 Ω | long leg via resistor | GP13 | 17 | orange |
 | Both LEDs | short leg | − rail | — | black |
-| Separation switch (LM393 slot sensor) | VCC / GND | + rail (3.3 V only) / − rail | — | red / black |
-| Separation switch (LM393 slot sensor) | DO | GP16 | 21 | white |
+| Separation switch (kit slide switch) | outer legs | + rail (3.3 V only) / − rail | — | red / black |
+| Separation switch (kit slide switch) | middle leg | GP16 | 21 | white |
 | Antenna servo (SG90) | brown / red | − rail / **VBUS 5 V (instructor only)** | 40 | black / red |
 | Antenna servo (SG90) | orange (signal) | GP17 | 22 | orange |
 | Beacon buzzer | via S8050 transistor and 1 kΩ (kit's "Beep" circuit) | GP18 | 24 | purple |
@@ -85,8 +85,8 @@ SEPARATION and ANTENNA_DEPLOYED happen during radio silence and arrive at AOS ma
 | Battery thermistor (10 kΩ NTC) | one leg / other leg | GP27 / − rail | 32 | yellow / black |
 | Yellow HEATER LED + 220 Ω | long leg via resistor | GP12 | 16 | yellow |
 
-**Launch sequence (FSW 1.1):** a paper REMOVE BEFORE FLIGHT tag sits in the slot sensor's gap. While it is in,
-the spacecraft waits "in the dispenser" with the radio off. Pulling the tag is separation: the mission clock
+**Launch sequence (FSW 1.1):** a paper REMOVE BEFORE FLIGHT tag is taped to the slide switch, slid toward +. While it is in,
+the spacecraft waits "in the dispenser" with the radio off. Pulling the tag (sliding the switch away from +) is separation: the mission clock
 starts, the antenna servo deploys at T+30 s and the radio turns on at T+45 s (the real CubeSat rules are 30 and
 45 minutes). Set `DEPLOY_WAIT_S` and `RADIO_WAIT_S` to 0 in `config.py` to skip the waits on the bench. Every
 new part is optional: unwired, the spacecraft separates at power-on and flies as before.

@@ -18,7 +18,7 @@ Students open your shared link and press Play. They do not need a Wokwi account.
 
 ## Launch in the simulator
 
-The slide switch labeled REMOVE BEFORE FLIGHT stands in for the tag in the slot sensor. At Play, the serial
+The slide switch labeled REMOVE BEFORE FLIGHT is the same switch as on the FlatSat, with its tag. At Play, the serial
 monitor says the tag is IN; slide the switch to separate. If it separates at once, the switch started on the
 other side: that is fine, or Stop, slide it back and press Play again. The antenna servo swings out at T+30 s,
 and the spacecraft connects (AOS) at T+45 s, with a beep.

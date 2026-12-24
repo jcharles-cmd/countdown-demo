@@ -50,7 +50,7 @@ PIN_BAT = 28       # battery sense, ADC2 (physical pin 34)
 PIN_LED_GREEN = 14 # (physical pin 19)
 PIN_LED_RED = 13   # (physical pin 17)
 # Full-kit additions (Dec 2026). Each one is optional: leave it unwired and the spacecraft still flies.
-PIN_SEP = 16       # separation switch: slot sensor DO, Remove Before Flight tag (physical pin 21)
+PIN_SEP = 16       # separation switch: slide switch middle leg, Remove Before Flight tag (physical pin 21)
 PIN_SERVO = 17     # antenna deploy servo, signal wire only (physical pin 22)
 PIN_BUZZER = 18    # beacon buzzer, through the transistor (physical pin 24)
 PIN_BAT_TEMP = 27  # battery thermistor divider, ADC1 (physical pin 32)
@@ -62,8 +62,10 @@ PIN_LED_HEATER = 12  # yellow HEATER LED (physical pin 16)
 # The demo uses seconds instead of minutes. Set both to 0 to skip the waits on the bench.
 DEPLOY_WAIT_S = 30
 RADIO_WAIT_S = 45
-# Slot-sensor output level while the tag is IN the slot. Most LM393 slot modules read 1 when blocked.
-# If the spacecraft "separates" while the tag is still in, change this to 0.
+# Pin level while the tag is IN (the spacecraft is still in the dispenser).
+# Kit slide switch: middle leg to pin 21, outer legs to + and -. Slid toward + reads 1 = tag in.
+# A kit micro switch works too: C to pin 21, NO to + (pressed = tag in).
+# If you use a slot sensor that reads the other way, or the spacecraft "separates" with the tag in, change this to 0.
 SEP_TAG_IN_LEVEL = 1
 
 # --- Antenna servo angles (degrees) ---

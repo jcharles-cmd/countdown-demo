@@ -125,7 +125,7 @@ class BatteryTemp:
 
 
 class SeparationSwitch:
-    """Remove Before Flight tag in the slot sensor. In the simulator, a slide switch.
+    """Remove Before Flight tag: the kit's slide switch (middle leg on the pin), as in the simulator.
     With nothing wired, the pull-down reads 0, so the spacecraft separates at power-on as before."""
 
     def __init__(self, pin, tag_in_level):
