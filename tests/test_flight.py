@@ -204,3 +204,14 @@ def test_beacon_chirps_at_aos_and_twice_on_safe(sc):
     sc.run(max_steps=6)
     tones = [d for n, d in conftest.PWM.log if n == 18 and d > 0]
     assert len(tones) == 3  # one at AOS, two on AUTO_SAFE
+
+
+def test_ping_beeps_once_long(sc):
+    sc.run(max_steps=1)
+    client = FakeMQTT.instances[-1]
+    conftest.PWM.log.clear()
+    client.inbox.append((sc.t_cmd, "PING"))
+    sc.poll_commands()
+    tones = [d for n, d in conftest.PWM.log if n == 18 and d > 0]
+    assert len(tones) == 1
+    assert ("ACK", "PING") in [(e["evt"], e.get("cmd")) for e in events(client)]

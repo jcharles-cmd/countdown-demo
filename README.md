@@ -36,7 +36,7 @@ under **Ground link → Use public test broker**. Use that only for a quick benc
 
 Topics: `cdlab/v1/<MISSION>/<CALLSIGN>/tlm` (telemetry, JSON, 1 per second),
 `.../evt` (events: AOS, SEPARATION, ANTENNA_DEPLOYED, HEATER_ON, HEATER_OFF, ACK, NAK, AUTO_SAFE, LOS;
-SEPARATION and ANTENNA_DEPLOYED happen during radio silence and arrive at AOS marked `"stored": 1`) and `.../cmd` (commands: PING, SAFE, NOMINAL, LED_TEST).
+SEPARATION and ANTENNA_DEPLOYED happen during radio silence and arrive at AOS marked `"stored": 1`) and `.../cmd` (commands: PING beeps the buzzer once, long; SAFE; NOMINAL; LED_TEST blinks the LEDs).
 
 ## Instructor quick start
 

@@ -9,7 +9,7 @@
 #   1. reads its sensors and runs the battery heater thermostat,
 #   2. judges its own health against limits (health.py),
 #   3. sends a telemetry packet to mission control over MQTT,
-#   4. listens for commands: PING, SAFE, NOMINAL, LED_TEST.
+#   4. listens for commands: PING (one long beep), SAFE, NOMINAL, LED_TEST (LEDs blink).
 
 import time
 import json
@@ -255,6 +255,7 @@ class Spacecraft:
         print("CMD  : received", cmd)
         if cmd == "PING":
             self.event("ACK", cmd=cmd)
+            self.buzzer.chirp(1, 400)  # one long beep: "I hear you" (AOS is a short beep, SAFE two)
         elif cmd == "SAFE":
             entering = self.mode != "SAFE"
             self.mode = "SAFE"
