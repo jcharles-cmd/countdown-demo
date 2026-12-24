@@ -31,7 +31,7 @@
   "timezone": "utc",
   "refresh": "",
   "schemaVersion": 39,
-  "version": 1,
+  "version": 2,
   "time": {
     "from": "now-5m",
     "to": "now"
@@ -917,6 +917,22 @@
       ],
       "transformations": [
         {
+          "id": "filterByValue",
+          "options": {
+            "filters": [
+              {
+                "fieldName": "Time",
+                "config": {
+                  "id": "isNull",
+                  "options": {}
+                }
+              }
+            ],
+            "type": "exclude",
+            "match": "any"
+          }
+        },
+        {
           "id": "filterFieldsByName",
           "options": {
             "include": {
@@ -1005,6 +1021,22 @@
       ],
       "transformations": [
         {
+          "id": "filterByValue",
+          "options": {
+            "filters": [
+              {
+                "fieldName": "Time",
+                "config": {
+                  "id": "isNull",
+                  "options": {}
+                }
+              }
+            ],
+            "type": "exclude",
+            "match": "any"
+          }
+        },
+        {
           "id": "filterFieldsByName",
           "options": {
             "include": {
@@ -1078,6 +1110,22 @@
         }
       ],
       "transformations": [
+        {
+          "id": "filterByValue",
+          "options": {
+            "filters": [
+              {
+                "fieldName": "Time",
+                "config": {
+                  "id": "isNull",
+                  "options": {}
+                }
+              }
+            ],
+            "type": "exclude",
+            "match": "any"
+          }
+        },
         {
           "id": "filterFieldsByName",
           "options": {
@@ -1158,6 +1206,22 @@
         }
       ],
       "transformations": [
+        {
+          "id": "filterByValue",
+          "options": {
+            "filters": [
+              {
+                "fieldName": "Time",
+                "config": {
+                  "id": "isNull",
+                  "options": {}
+                }
+              }
+            ],
+            "type": "exclude",
+            "match": "any"
+          }
+        },
         {
           "id": "filterFieldsByName",
           "options": {

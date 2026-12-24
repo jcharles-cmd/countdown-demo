@@ -26,3 +26,8 @@ python tools/fake_spacecraft.py --callsign HALCON-1 --fault battery
 
 If a panel shows "No data" while Mission Control shows the spacecraft, open the panel, check the topic reads
 `cdlab/v1/${mission}/${callsign}/tlm`, and pick the field by name under **Value options → Fields**.
+
+If the graphs say "A query returned a time field with null values" while the number tiles work, reload the
+dashboard once the spacecraft is sending (a field such as the air temperature can start as null and arrive
+later, which changes the stream's columns mid-way). The dashboard from version 2 on also filters out rows
+with an empty time on every graph, so re-import `dm1-console.json` (Import → upload → **Overwrite**) if yours is older.
